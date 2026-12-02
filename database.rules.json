@@ -1,27 +1,29 @@
 {
   "rules": {
+    ".read": false,
+    ".write": false,
     "approved": {
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || auth.uid === 'PASTE_ADMIN_UID_HERE')",
-        ".write": "auth != null && auth.uid === 'PASTE_ADMIN_UID_HERE'"
+        ".read": "auth != null && (auth.uid === $uid || auth.token.admin === true)",
+        ".write": "auth != null && auth.token.admin === true"
       }
     },
     "pending": {
-      ".read": "auth != null && auth.uid === 'PASTE_ADMIN_UID_HERE'",
+      ".read": "auth != null && auth.token.admin === true",
       "$uid": {
-        ".write": "auth != null && (auth.uid === $uid || auth.uid === 'PASTE_ADMIN_UID_HERE')",
+        ".write": "auth != null && auth.uid === $uid",
         ".validate": "newData.hasChildren(['name', 'email', 'requestedAt'])"
       }
     },
     "locations": {
-      ".read": "auth != null && root.child('approved').child(auth.uid).val() === true",
+      ".read": "auth != null && (auth.token.admin === true || root.child('approved').child(auth.uid).val() === true)",
       "$uid": {
         ".write": "auth != null && auth.uid === $uid && root.child('approved').child(auth.uid).val() === true"
       }
     },
     "games": {
-      ".read": "auth != null && root.child('approved').child(auth.uid).val() === true",
-      ".write": "auth != null && root.child('approved').child(auth.uid).val() === true"
+      ".read": "auth != null && (auth.token.admin === true || root.child('approved').child(auth.uid).val() === true)",
+      ".write": "auth != null && (auth.token.admin === true || root.child('approved').child(auth.uid).val() === true)"
     }
   }
 }
