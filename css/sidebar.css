@@ -1,4 +1,3 @@
-/* Family list and its controls */
 #sidebar-toggle {
   position: absolute;
   top: 10px;
@@ -97,11 +96,21 @@
 }
 
 #sidebar-list li .last-seen,
-#sidebar-list li .location-age {
+#sidebar-list li .location-age,
+#sidebar-list li .member-status {
   display: block;
   margin-top: 3px;
   color: #66717a;
   font-size: 12px;
+}
+
+#sidebar-list li .member-status[data-state="stale"] {
+  color: #9a6700;
+  font-weight: 600;
+}
+
+#sidebar-list li .member-status[data-state="unknown"] {
+  color: #66717a;
 }
 
 #sidebar-list li.sos {
