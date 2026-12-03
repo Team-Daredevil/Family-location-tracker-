@@ -160,7 +160,10 @@ export function requireApproval() {
       showView('loading');
       const approvedRef = db.ref('approved/' + user.uid);
       const rejectedRef = db.ref('rejected/' + user.uid);
-      let evaluation = 0;
+      let approvedLoaded = false;
+      let rejectedLoaded = false;
+      let isApproved = false;
+      let isRejected = false;
 
       const onError = (error) => {
         console.error('Access check failed:', error);
@@ -168,53 +171,54 @@ export function requireApproval() {
         messageEl.textContent = 'Could not check access. Check your connection and database rules.';
       };
 
-      const evaluateAccess = async () => {
-        const currentEvaluation = ++evaluation;
-        try {
-          const [approvedSnapshot, rejectedSnapshot] = await Promise.all([
-            approvedRef.once('value'),
-            rejectedRef.once('value')
-          ]);
-          if (currentEvaluation !== evaluation) return;
+      const updateGate = () => {
+        if (!approvedLoaded || !rejectedLoaded) return;
 
-          if (approvedSnapshot.val() === true) {
-            unlocked = true;
-            overlay.classList.add('hidden');
-            resolve(user);
-            return;
-          }
-          if (unlocked) {
-            location.reload();
-            return;
-          }
-          if (rejectedSnapshot.val() === true) {
-            showView('rejected');
-            return;
-          }
+        if (isApproved) {
+          unlocked = true;
+          overlay.classList.add('hidden');
+          resolve(user);
+          return;
+        }
+        if (unlocked) {
+          location.reload();
+          return;
+        }
+        if (isRejected) {
+          showView('rejected');
+          return;
+        }
 
-          showView('waiting');
-          if (!requestSent) {
-            requestSent = true;
-            waitingMessage.textContent = 'Sending your access request…';
-            try {
-              await sendAccessRequest(user);
-              waitingMessage.textContent = 'Your request has been sent. An administrator must approve access.';
-            } catch (error) {
-              requestSent = false;
-              console.error('Could not send access request:', error);
-              waitingMessage.textContent = 'Request could not be sent. Use the retry button.';
-            }
-          }
-        } catch (error) {
-          onError(error);
+        showView('waiting');
+        if (!requestSent) {
+          requestSent = true;
+          waitingMessage.textContent = 'Sending your access request…';
+          sendAccessRequest(user).then(() => {
+            waitingMessage.textContent = 'Your request has been sent. An administrator must approve access.';
+          }).catch((error) => {
+            requestSent = false;
+            console.error('Could not send access request:', error);
+            waitingMessage.textContent = 'Request could not be sent. Use the retry button.';
+          });
         }
       };
 
-      approvedRef.on('value', evaluateAccess, onError);
-      rejectedRef.on('value', evaluateAccess, onError);
+      const onApproved = (snapshot) => {
+        isApproved = snapshot.val() === true;
+        approvedLoaded = true;
+        updateGate();
+      };
+      const onRejected = (snapshot) => {
+        isRejected = snapshot.val() === true;
+        rejectedLoaded = true;
+        updateGate();
+      };
+
+      approvedRef.on('value', onApproved, onError);
+      rejectedRef.on('value', onRejected, onError);
       stopWatching = () => {
-        approvedRef.off('value', evaluateAccess);
-        rejectedRef.off('value', evaluateAccess);
+        approvedRef.off('value', onApproved);
+        rejectedRef.off('value', onRejected);
       };
     });
   });

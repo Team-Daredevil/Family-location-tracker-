@@ -76,10 +76,14 @@ export function updateSos(allLocations, myId) {
       if (!previousActive.has(uid)) {
         const person = locations[uid];
         const name = person && typeof person.name === 'string' ? person.name : 'A family member';
-        new Notification('Family Tracker SOS', {
-          body: name + ' has requested help.',
-          tag: 'family-sos-' + uid
-        });
+        try {
+          new Notification('Family Tracker SOS', {
+            body: name + ' has requested help.',
+            tag: 'family-sos-' + uid
+          });
+        } catch (error) {
+          console.error('Could not display SOS notification:', error);
+        }
       }
     });
   }
