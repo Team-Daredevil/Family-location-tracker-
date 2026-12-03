@@ -85,7 +85,8 @@
   font-weight: 700;
 }
 
-#sidebar-list li .last-seen {
+#sidebar-list li .last-seen,
+#sidebar-list li .location-age {
   display: block;
   margin-top: 3px;
   color: #66717a;

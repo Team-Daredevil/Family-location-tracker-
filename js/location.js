@@ -2,6 +2,7 @@ import { db } from './firebase.js';
 import { getUserId, getUserName } from './session.js';
 import { updateMyPosition } from './map.js';
 
+const MAX_PUBLISH_ACCURACY_METERS = 5000;
 let lastLat = null;
 let lastLng = null;
 let watchId = null;
@@ -43,6 +44,12 @@ export function startLocationSharing() {
         statusEl.textContent = 'The device returned invalid location coordinates.';
         return;
       }
+      if (!Number.isFinite(accuracy) || accuracy <= 0 || accuracy > MAX_PUBLISH_ACCURACY_METERS) {
+        const shownAccuracy = Number.isFinite(accuracy) ? Math.round(accuracy) : 'unknown';
+        statusEl.textContent = 'GPS accuracy is too low (±' + shownAccuracy +
+          ' m). Waiting for a more reliable location before sharing.';
+        return;
+      }
 
       statusEl.textContent = 'Location accuracy: about ' + Math.round(accuracy) + ' m';
       updateMyPosition(lat, lng, accuracy);
@@ -50,13 +57,14 @@ export function startLocationSharing() {
       lastLng = lng;
 
       try {
-        // update() preserves the SOS fields; set() would erase an active alert.
+        // update() preserves SOS fields; set() would erase an active alert.
         await db.ref('locations/' + getUserId()).update({
           name: getUserName(),
           lat,
           lng,
           accuracy,
-          timestamp: firebase.database.ServerValue.TIMESTAMP
+          timestamp: firebase.database.ServerValue.TIMESTAMP,
+          locationTimestamp: firebase.database.ServerValue.TIMESTAMP
         });
       } catch (error) {
         console.error('Could not publish location:', error);
@@ -83,6 +91,7 @@ export function startLocationSharing() {
   heartbeatId = setInterval(async () => {
     if (lastLat === null || lastLng === null) return;
     try {
+      // Heartbeat tracks app connectivity; locationTimestamp tracks the last good GPS fix.
       await db.ref('locations/' + getUserId()).update({
         timestamp: firebase.database.ServerValue.TIMESTAMP
       });

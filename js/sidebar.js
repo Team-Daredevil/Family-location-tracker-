@@ -9,12 +9,12 @@ const closeBtn = document.getElementById('sidebar-close');
 const editNameBtn = document.getElementById('edit-name-btn');
 
 function timeAgo(timestamp) {
-  if (!timestamp) return 'Last seen: unknown';
+  if (!timestamp) return 'unknown';
   const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
-  if (seconds < 60) return 'Last seen: just now';
-  if (seconds < 3600) return 'Last seen: ' + Math.floor(seconds / 60) + 'm ago';
-  if (seconds < 86400) return 'Last seen: ' + Math.floor(seconds / 3600) + 'h ago';
-  return 'Last seen: ' + Math.floor(seconds / 86400) + 'd ago';
+  if (seconds < 60) return 'just now';
+  if (seconds < 3600) return Math.floor(seconds / 60) + 'm ago';
+  if (seconds < 86400) return Math.floor(seconds / 3600) + 'h ago';
+  return Math.floor(seconds / 86400) + 'd ago';
 }
 
 function setSidebarOpen(open) {
@@ -71,14 +71,24 @@ export function updateSidebar(allLocations, myId) {
     if (!person || typeof person !== 'object') return;
     const item = document.createElement('li');
     const name = document.createElement('span');
-    const lastSeen = document.createElement('span');
+    const activity = document.createElement('span');
+    const locationAge = document.createElement('span');
 
     name.className = 'person-name';
     name.textContent = (typeof person.name === 'string' ? person.name : 'Unknown') +
       (id === myId ? ' (you)' : '');
-    lastSeen.className = 'last-seen';
-    lastSeen.textContent = timeAgo(person.timestamp);
-    item.append(name, lastSeen);
+    activity.className = 'last-seen';
+    activity.textContent = 'App active: ' + timeAgo(person.timestamp);
+    locationAge.className = 'location-age';
+    locationAge.textContent = 'Location updated: ' + timeAgo(person.locationTimestamp || person.timestamp);
+    item.append(name, activity, locationAge);
+
+    if (Number.isFinite(person.accuracy) && person.accuracy > 0) {
+      const accuracy = document.createElement('span');
+      accuracy.className = 'location-age';
+      accuracy.textContent = 'Accuracy: about ' + Math.round(person.accuracy) + ' m';
+      item.appendChild(accuracy);
+    }
 
     if (person.sos === true) {
       item.classList.add('sos');

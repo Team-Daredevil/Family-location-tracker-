@@ -40,7 +40,7 @@ function buildIconElement(person, isSos, stale) {
     label.textContent = 'SOS · ' + name;
     label.style.background = '#a61b1b';
   } else if (stale) {
-    label.textContent = 'Offline · ' + name;
+    label.textContent = 'Location stale · ' + name;
     label.style.background = '#7f8c8d';
     label.style.opacity = '0.8';
   } else {
@@ -61,9 +61,10 @@ export function updateOtherMarkers(allLocations, myId) {
     if (!validCoordinates) return;
     validIds.add(id);
 
+    const locationTime = person.locationTimestamp || person.timestamp;
     const icon = L.divIcon({
       className: 'other-user-icon',
-      html: buildIconElement(person, person.sos === true, isStale(person.timestamp)),
+      html: buildIconElement(person, person.sos === true, isStale(locationTime)),
       iconSize: null
     });
 
