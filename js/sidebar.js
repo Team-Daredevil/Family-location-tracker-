@@ -1,6 +1,7 @@
 import { auth, db } from './firebase.js';
 import { getUserName, setUserName } from './session.js';
 import { focusOn } from './map.js';
+import { enablePushNotifications } from './push.js';
 
 const sidebar = document.getElementById('sidebar');
 const sidebarList = document.getElementById('sidebar-list');
@@ -8,6 +9,7 @@ const toggleBtn = document.getElementById('sidebar-toggle');
 const closeBtn = document.getElementById('sidebar-close');
 const editNameBtn = document.getElementById('edit-name-btn');
 const notificationBtn = document.getElementById('notification-enable-btn');
+let pushEnabledThisSession = false;
 
 function timeAgo(timestamp) {
   if (!timestamp) return 'unknown';
@@ -27,14 +29,14 @@ function updateNotificationButton() {
   if (!('Notification' in window)) {
     notificationBtn.textContent = 'Notifications not supported';
     notificationBtn.disabled = true;
-  } else if (Notification.permission === 'granted') {
-    notificationBtn.textContent = 'SOS notifications enabled';
-    notificationBtn.disabled = true;
   } else if (Notification.permission === 'denied') {
     notificationBtn.textContent = 'Allow notifications in browser settings';
     notificationBtn.disabled = true;
+  } else if (pushEnabledThisSession) {
+    notificationBtn.textContent = 'Background SOS alerts enabled';
+    notificationBtn.disabled = true;
   } else {
-    notificationBtn.textContent = 'Enable SOS notifications';
+    notificationBtn.textContent = 'Enable background SOS alerts';
     notificationBtn.disabled = false;
   }
 }
@@ -46,13 +48,18 @@ export function initSidebar() {
   updateNotificationButton();
 
   notificationBtn.addEventListener('click', async () => {
-    if (!('Notification' in window)) return;
+    notificationBtn.disabled = true;
+    notificationBtn.textContent = 'Setting up background alerts…';
+
     try {
-      await Notification.requestPermission();
+      await enablePushNotifications();
+      pushEnabledThisSession = true;
     } catch (error) {
-      console.error('Notification permission request failed:', error);
+      console.error('Background SOS notification setup failed:', error);
+      alert(error.message || 'Could not enable background SOS notifications.');
+    } finally {
+      updateNotificationButton();
     }
-    updateNotificationButton();
   });
 
   document.getElementById('sidebar-logout-btn').addEventListener('click', async () => {

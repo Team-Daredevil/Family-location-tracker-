@@ -9,6 +9,7 @@
       }
     },
     "rejected": {
+      ".read": "auth != null && auth.token.admin === true",
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || auth.token.admin === true)",
         ".write": "auth != null && auth.token.admin === true"
@@ -37,6 +38,24 @@
       ".read": "auth != null && (auth.token.admin === true || root.child('approved').child(auth.uid).val() === true)",
       "$uid": {
         ".write": "auth != null && auth.uid === $uid && root.child('approved').child(auth.uid).val() === true"
+      }
+    },
+    "pushTokens": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && root.child('approved').child(auth.uid).val() === true",
+        "$tokenId": {
+          ".validate": "newData.hasChildren(['token', 'updatedAt'])",
+          "token": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 4096"
+          },
+          "updatedAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
       }
     }
   }
