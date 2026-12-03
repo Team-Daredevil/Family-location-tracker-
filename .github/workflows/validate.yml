@@ -59,6 +59,11 @@ jobs:
           assert 'rejected' in rules['rules']
           assert 'pending' in rules['rules']
           assert 'locations' in rules['rules']
+          assert rules['rules']['rejected']['.read'] == "auth != null && auth.token.admin === true"
+          location_rules = rules['rules']['locations']['$uid']
+          for field in ('name', 'lat', 'lng', 'accuracy', 'timestamp', 'locationTimestamp', 'sos', 'sosAt'):
+              assert field in location_rules, f'Missing location validation: {field}'
+          assert location_rules['$other']['.validate'] is False
           assert not re.search(r'games|shake-btn|ttt-|treasure-', html, re.I)
           print('Static project checks passed.')
           PY
