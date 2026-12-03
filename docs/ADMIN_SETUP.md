@@ -23,8 +23,9 @@ The app checks the claim from the signed-in user's ID token. Only admins see the
 Open **Admin → Access requests**.
 
 - **Approve** adds `approved/{uid}: true`, clears any rejection, and removes the pending request in one Realtime Database multi-location update.
-- **Reject** adds `rejected/{uid}: true` and removes the pending request.
-- A rejected account remains a Firebase Authentication account, but the app keeps it outside the map until an administrator approves it later.
+- **Reject** stores the request details under `rejected/{uid}` and removes it from the pending queue.
+- **Restore access** approves a previously rejected account and clears its rejection record.
+- A rejected account remains a Firebase Authentication account, but it stays outside the tracker until an administrator restores access.
 
 ## Location freshness and accuracy
 

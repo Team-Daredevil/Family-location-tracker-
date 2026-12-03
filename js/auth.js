@@ -209,7 +209,7 @@ export function requireApproval() {
         updateGate();
       };
       const onRejected = (snapshot) => {
-        isRejected = snapshot.val() === true;
+        isRejected = Boolean(snapshot.val());
         rejectedLoaded = true;
         updateGate();
       };

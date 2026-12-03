@@ -38,6 +38,11 @@
   font-size: 19px;
 }
 
+#admin-panel h3 {
+  margin: 20px 0 8px;
+  font-size: 14px;
+}
+
 #admin-close {
   border: 0;
   background: transparent;
@@ -51,15 +56,22 @@
   line-height: 1.4;
 }
 
-#pending-list {
+#pending-list,
+#rejected-list {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-#pending-list li {
+#pending-list li,
+#rejected-list li {
   padding: 12px 0;
   border-top: 1px solid #e5e7eb;
+}
+
+.empty-request-list {
+  color: #777;
+  font-size: 13px;
 }
 
 .request-details {
