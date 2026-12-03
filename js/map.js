@@ -61,10 +61,9 @@ export function updateOtherMarkers(allLocations, myId) {
     if (!validCoordinates) return;
     validIds.add(id);
 
-    const locationTime = person.locationTimestamp || person.timestamp;
     const icon = L.divIcon({
       className: 'other-user-icon',
-      html: buildIconElement(person, person.sos === true, isStale(locationTime)),
+      html: buildIconElement(person, person.sos === true, isStale(person.locationTimestamp)),
       iconSize: null
     });
 

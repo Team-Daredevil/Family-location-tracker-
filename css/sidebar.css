@@ -48,13 +48,24 @@
 }
 
 #edit-name-btn,
+#notification-enable-btn,
 #sidebar-logout-btn {
   width: 100%;
+  margin-top: 7px;
   padding: 10px;
   border: 1px solid #d5dbe0;
   border-radius: 7px;
   background: #f8fafb;
   cursor: pointer;
+}
+
+#notification-enable-btn {
+  color: #236b9b;
+}
+
+#notification-enable-btn:disabled {
+  opacity: 0.65;
+  cursor: default;
 }
 
 #sidebar-logout-btn {

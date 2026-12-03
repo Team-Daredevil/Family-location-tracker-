@@ -7,6 +7,7 @@ const sidebarList = document.getElementById('sidebar-list');
 const toggleBtn = document.getElementById('sidebar-toggle');
 const closeBtn = document.getElementById('sidebar-close');
 const editNameBtn = document.getElementById('edit-name-btn');
+const notificationBtn = document.getElementById('notification-enable-btn');
 
 function timeAgo(timestamp) {
   if (!timestamp) return 'unknown';
@@ -22,10 +23,37 @@ function setSidebarOpen(open) {
   toggleBtn.setAttribute('aria-expanded', String(open));
 }
 
+function updateNotificationButton() {
+  if (!('Notification' in window)) {
+    notificationBtn.textContent = 'Notifications not supported';
+    notificationBtn.disabled = true;
+  } else if (Notification.permission === 'granted') {
+    notificationBtn.textContent = 'SOS notifications enabled';
+    notificationBtn.disabled = true;
+  } else if (Notification.permission === 'denied') {
+    notificationBtn.textContent = 'Allow notifications in browser settings';
+    notificationBtn.disabled = true;
+  } else {
+    notificationBtn.textContent = 'Enable SOS notifications';
+    notificationBtn.disabled = false;
+  }
+}
+
 export function initSidebar() {
   toggleBtn.addEventListener('click', () => setSidebarOpen(sidebar.classList.contains('hidden')));
   closeBtn.addEventListener('click', () => setSidebarOpen(false));
   editNameBtn.addEventListener('click', editMyName);
+  updateNotificationButton();
+
+  notificationBtn.addEventListener('click', async () => {
+    if (!('Notification' in window)) return;
+    try {
+      await Notification.requestPermission();
+    } catch (error) {
+      console.error('Notification permission request failed:', error);
+    }
+    updateNotificationButton();
+  });
 
   document.getElementById('sidebar-logout-btn').addEventListener('click', async () => {
     if (!confirm('Log out of Family Tracker?')) return;
@@ -80,7 +108,7 @@ export function updateSidebar(allLocations, myId) {
     activity.className = 'last-seen';
     activity.textContent = 'App active: ' + timeAgo(person.timestamp);
     locationAge.className = 'location-age';
-    locationAge.textContent = 'Location updated: ' + timeAgo(person.locationTimestamp || person.timestamp);
+    locationAge.textContent = 'Location updated: ' + timeAgo(person.locationTimestamp);
     item.append(name, activity, locationAge);
 
     if (Number.isFinite(person.accuracy) && person.accuracy > 0) {
