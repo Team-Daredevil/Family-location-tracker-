@@ -1,6 +1,8 @@
 import { auth, db } from './firebase.js';
 import { getUserName, setUserName } from './session.js';
 import { focusOn } from './map.js';
+import { enablePushNotifications } from './push.js';
+import { isStale } from './utils/time.js';
 
 const sidebar = document.getElementById('sidebar');
 const sidebarList = document.getElementById('sidebar-list');
@@ -8,6 +10,8 @@ const toggleBtn = document.getElementById('sidebar-toggle');
 const closeBtn = document.getElementById('sidebar-close');
 const editNameBtn = document.getElementById('edit-name-btn');
 const notificationBtn = document.getElementById('notification-enable-btn');
+let pushEnabledThisSession = false;
+let freshnessRefreshId = null;
 
 function timeAgo(timestamp) {
   if (!timestamp) return 'unknown';
@@ -27,16 +31,40 @@ function updateNotificationButton() {
   if (!('Notification' in window)) {
     notificationBtn.textContent = 'Notifications not supported';
     notificationBtn.disabled = true;
-  } else if (Notification.permission === 'granted') {
-    notificationBtn.textContent = 'SOS notifications enabled';
-    notificationBtn.disabled = true;
   } else if (Notification.permission === 'denied') {
     notificationBtn.textContent = 'Allow notifications in browser settings';
     notificationBtn.disabled = true;
+  } else if (pushEnabledThisSession) {
+    notificationBtn.textContent = 'Background SOS alerts enabled';
+    notificationBtn.disabled = true;
   } else {
-    notificationBtn.textContent = 'Enable SOS notifications';
+    notificationBtn.textContent = 'Enable background SOS alerts';
     notificationBtn.disabled = false;
   }
+}
+
+function refreshMemberStatuses() {
+  document.querySelectorAll('#sidebar-list [data-status-kind]').forEach((status) => {
+    const timestamp = Number(status.dataset.timestamp);
+    const missing = !status.dataset.timestamp || !Number.isFinite(timestamp) || timestamp <= 0;
+    const stale = missing || isStale(timestamp);
+
+    if (status.dataset.statusKind === 'app') {
+      status.textContent = missing
+        ? 'App status: no heartbeat received'
+        : stale
+          ? 'App status: connection may be offline'
+          : 'App status: recently active';
+    } else {
+      status.textContent = missing
+        ? 'Location status: no GPS fix shared'
+        : stale
+          ? 'Location status: outdated'
+          : 'Location status: recent';
+    }
+
+    status.dataset.state = missing ? 'unknown' : stale ? 'stale' : 'fresh';
+  });
 }
 
 export function initSidebar() {
@@ -45,14 +73,23 @@ export function initSidebar() {
   editNameBtn.addEventListener('click', editMyName);
   updateNotificationButton();
 
+  if (freshnessRefreshId === null) {
+    freshnessRefreshId = setInterval(refreshMemberStatuses, 15000);
+  }
+
   notificationBtn.addEventListener('click', async () => {
-    if (!('Notification' in window)) return;
+    notificationBtn.disabled = true;
+    notificationBtn.textContent = 'Setting up background alerts…';
+
     try {
-      await Notification.requestPermission();
+      await enablePushNotifications();
+      pushEnabledThisSession = true;
     } catch (error) {
-      console.error('Notification permission request failed:', error);
+      console.error('Background SOS notification setup failed:', error);
+      alert(error.message || 'Could not enable background SOS notifications.');
+    } finally {
+      updateNotificationButton();
     }
-    updateNotificationButton();
   });
 
   document.getElementById('sidebar-logout-btn').addEventListener('click', async () => {
@@ -101,15 +138,25 @@ export function updateSidebar(allLocations, myId) {
     const name = document.createElement('span');
     const activity = document.createElement('span');
     const locationAge = document.createElement('span');
+    const appStatus = document.createElement('span');
+    const locationStatus = document.createElement('span');
 
     name.className = 'person-name';
     name.textContent = (typeof person.name === 'string' ? person.name : 'Unknown') +
       (id === myId ? ' (you)' : '');
     activity.className = 'last-seen';
-    activity.textContent = 'App active: ' + timeAgo(person.timestamp);
+    activity.textContent = 'App heartbeat: ' + timeAgo(person.timestamp);
     locationAge.className = 'location-age';
-    locationAge.textContent = 'Location updated: ' + timeAgo(person.locationTimestamp);
-    item.append(name, activity, locationAge);
+    locationAge.textContent = 'Last GPS fix: ' + timeAgo(person.locationTimestamp);
+
+    appStatus.className = 'member-status';
+    appStatus.dataset.statusKind = 'app';
+    appStatus.dataset.timestamp = person.timestamp || '';
+    locationStatus.className = 'member-status';
+    locationStatus.dataset.statusKind = 'location';
+    locationStatus.dataset.timestamp = person.locationTimestamp || '';
+
+    item.append(name, activity, appStatus, locationAge, locationStatus);
 
     if (Number.isFinite(person.accuracy) && person.accuracy > 0) {
       const accuracy = document.createElement('span');
@@ -148,4 +195,6 @@ export function updateSidebar(allLocations, myId) {
     }
     sidebarList.appendChild(item);
   });
+
+  refreshMemberStatuses();
 }
