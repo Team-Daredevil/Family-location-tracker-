@@ -37,7 +37,34 @@
     "locations": {
       ".read": "auth != null && (auth.token.admin === true || root.child('approved').child(auth.uid).val() === true)",
       "$uid": {
-        ".write": "auth != null && auth.uid === $uid && root.child('approved').child(auth.uid).val() === true"
+        ".write": "auth != null && auth.uid === $uid && root.child('approved').child(auth.uid).val() === true",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+        },
+        "lat": {
+          ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90"
+        },
+        "lng": {
+          ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180"
+        },
+        "accuracy": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5000"
+        },
+        "timestamp": {
+          ".validate": "newData.isNumber()"
+        },
+        "locationTimestamp": {
+          ".validate": "newData.isNumber()"
+        },
+        "sos": {
+          ".validate": "newData.isBoolean()"
+        },
+        "sosAt": {
+          ".validate": "!newData.exists() || newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     },
     "pushTokens": {
