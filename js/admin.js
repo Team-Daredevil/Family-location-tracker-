@@ -1,4 +1,4 @@
-import { auth, db } from './firebase.js';
+import { db } from './firebase.js';
 
 const toggle = document.getElementById('admin-toggle');
 const panel = document.getElementById('admin-panel');
@@ -47,7 +47,9 @@ function renderRequests(requests) {
     return;
   }
 
-  message.textContent = entries.length + (entries.length === 1 ? ' request needs review.' : ' requests need review.');
+  message.textContent = entries.length +
+    (entries.length === 1 ? ' request needs review.' : ' requests need review.');
+
   entries.forEach(([uid, request]) => {
     const item = document.createElement('li');
     const details = document.createElement('div');
@@ -66,16 +68,20 @@ function renderRequests(requests) {
     actions.className = 'request-actions';
 
     const approveButton = document.createElement('button');
+    const rejectButton = document.createElement('button');
     approveButton.type = 'button';
     approveButton.textContent = 'Approve';
     approveButton.className = 'approve-request';
-    approveButton.addEventListener('click', () => reviewRequest(uid, 'approve', approveButton, rejectButton));
-
-    const rejectButton = document.createElement('button');
     rejectButton.type = 'button';
     rejectButton.textContent = 'Reject';
     rejectButton.className = 'reject-request';
-    rejectButton.addEventListener('click', () => reviewRequest(uid, 'reject', approveButton, rejectButton));
+
+    approveButton.addEventListener('click', () =>
+      reviewRequest(uid, 'approve', approveButton, rejectButton)
+    );
+    rejectButton.addEventListener('click', () =>
+      reviewRequest(uid, 'reject', approveButton, rejectButton)
+    );
 
     actions.append(approveButton, rejectButton);
     item.append(details, actions);

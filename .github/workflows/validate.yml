@@ -1,0 +1,64 @@
+name: Validate tracker
+
+on:
+  push:
+    branches:
+      - feature/family-tracker-core-admin-sos
+  pull_request:
+
+jobs:
+  static-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check JavaScript syntax
+        run: |
+          set -eu
+          find js -type f -name '*.js' -print0 | while IFS= read -r -d '' file; do
+            cp "$file" /tmp/tracker-check.mjs
+            node --check /tmp/tracker-check.mjs
+          done
+
+      - name: Validate Firebase rules and app references
+        run: |
+          python3 - <<'PY'
+          import json
+          import re
+          from pathlib import Path
+
+          root = Path('.')
+          html = (root / 'index.html').read_text()
+          rules = json.loads((root / 'database.rules.json').read_text())
+
+          ids = re.findall(r'\bid="([^"]+)"', html)
+          assert len(ids) == len(set(ids)), 'Duplicate HTML element IDs found'
+          id_set = set(ids)
+
+          for asset in re.findall(r'(?:src|href)="((?:js|css)/[^"]+)"', html):
+              assert (root / asset).is_file(), f'Missing page asset: {asset}'
+
+          for source in (root / 'js').rglob('*.js'):
+              text = source.read_text()
+              for element_id in re.findall(r"(?:getElementById|el)\(['\"]([^'\"]+)['\"]\)", text):
+                  assert element_id in id_set, f'{source}: missing HTML id #{element_id}'
+              for relative in re.findall(r"from\s+['\"]((?:\./|\.\./)[^'\"]+)['\"]", text):
+                  target = (source.parent / relative).resolve()
+                  if target.suffix == '':
+                      target = target.with_suffix('.js')
+                  assert target.is_file(), f'{source}: missing import {relative}'
+
+          assert rules['rules']['.read'] is False
+          assert rules['rules']['.write'] is False
+          assert 'rejected' in rules['rules']
+          assert 'pending' in rules['rules']
+          assert 'locations' in rules['rules']
+          assert not re.search(r'games|shake-btn|ttt-|treasure-', html, re.I)
+          print('Static project checks passed.')
+          PY
