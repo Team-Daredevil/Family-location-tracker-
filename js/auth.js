@@ -5,7 +5,8 @@ const overlay = el('auth-overlay');
 const views = {
   loading: el('auth-loading-view'),
   login: el('auth-login-view'),
-  waiting: el('auth-waiting-view')
+  waiting: el('auth-waiting-view'),
+  rejected: el('auth-rejected-view')
 };
 const form = el('auth-form');
 const subtitleEl = el('auth-subtitle');
@@ -14,16 +15,17 @@ const emailInput = el('auth-email');
 const passwordInput = el('auth-password');
 const submitBtn = el('auth-submit');
 const messageEl = el('auth-message');
+const waitingMessage = el('auth-waiting-message');
+const retryRequestBtn = el('auth-retry-request');
 const toggleBtn = el('auth-toggle');
 const forgotBtn = el('auth-forgot');
-const logoutBtn = el('auth-logout-btn');
 
 let mode = 'login';
 let signupName = '';
 
 function showView(name) {
   overlay.classList.remove('hidden');
-  Object.keys(views).forEach((key) => views[key].classList.toggle('hidden', key !== name));
+  Object.entries(views).forEach(([key, view]) => view.classList.toggle('hidden', key !== name));
 }
 
 function setMode(newMode) {
@@ -34,7 +36,7 @@ function setMode(newMode) {
   forgotBtn.classList.toggle('hidden', isSignup);
   passwordInput.autocomplete = isSignup ? 'new-password' : 'current-password';
   subtitleEl.textContent = isSignup
-    ? 'Request access. An administrator must approve your account.'
+    ? 'Create an account. An administrator must approve access.'
     : 'Log in to continue';
   submitBtn.textContent = isSignup ? 'Request access' : 'Log in';
   toggleBtn.textContent = isSignup ? 'Already have an account? Log in' : 'New here? Request access';
@@ -43,16 +45,16 @@ function setMode(newMode) {
 
 function friendlyError(error) {
   const messages = {
-    'auth/invalid-email': "That email doesn't look right.",
+    'auth/invalid-email': "That email address doesn't look right.",
     'auth/invalid-credential': 'Wrong email or password.',
     'auth/wrong-password': 'Wrong email or password.',
     'auth/user-not-found': 'Wrong email or password.',
     'auth/email-already-in-use': 'That email already has an account. Try logging in.',
     'auth/weak-password': 'Password must be at least 6 characters.',
-    'auth/too-many-requests': 'Too many tries. Wait a bit and try again.',
-    'auth/network-request-failed': 'No internet. Check your connection.'
+    'auth/too-many-requests': 'Too many attempts. Wait a while and try again.',
+    'auth/network-request-failed': 'Connection failed. Check your internet.'
   };
-  return messages[error.code] || 'Something went wrong. Try again.';
+  return messages[error.code] || 'Something went wrong. Please try again.';
 }
 
 form.addEventListener('submit', async (event) => {
@@ -63,6 +65,10 @@ form.addEventListener('submit', async (event) => {
 
   if (!email || !password || (mode === 'signup' && !name)) {
     messageEl.textContent = 'Complete all required fields.';
+    return;
+  }
+  if (mode === 'signup' && name.length > 40) {
+    messageEl.textContent = 'Your name must be 40 characters or fewer.';
     return;
   }
 
@@ -99,26 +105,37 @@ forgotBtn.addEventListener('click', async () => {
   }
 });
 
-logoutBtn.addEventListener('click', () => auth.signOut());
+['auth-logout-btn', 'auth-rejected-logout-btn'].forEach((id) => {
+  el(id).addEventListener('click', () => auth.signOut());
+});
 
-export function logout() {
-  return auth.signOut();
-}
-
-function sendAccessRequest(user) {
-  return db.ref('pending/' + user.uid).set({
-    name: user.displayName || signupName || 'Unknown',
+async function sendAccessRequest(user) {
+  await db.ref('pending/' + user.uid).set({
+    name: user.displayName || signupName || (user.email ? user.email.split('@')[0] : 'Unknown'),
     email: user.email || '',
     requestedAt: firebase.database.ServerValue.TIMESTAMP
-  }).catch((error) => {
-    console.error('Could not send access request:', error);
-    messageEl.textContent = 'Could not send your request. Please try again.';
   });
 }
 
+retryRequestBtn.addEventListener('click', async () => {
+  const user = auth.currentUser;
+  if (!user) return;
+  retryRequestBtn.disabled = true;
+  waitingMessage.textContent = 'Sending request…';
+  try {
+    await sendAccessRequest(user);
+    waitingMessage.textContent = 'Your request has been sent. An administrator must approve access.';
+  } catch (error) {
+    console.error('Could not send access request:', error);
+    waitingMessage.textContent = 'Request could not be sent. Check your connection and try again.';
+  } finally {
+    retryRequestBtn.disabled = false;
+  }
+});
+
 export function requireApproval() {
   return new Promise((resolve) => {
-    let stopWatching = null;
+    let stopWatching = () => {};
     let unlocked = false;
     let requestSent = false;
 
@@ -126,10 +143,8 @@ export function requireApproval() {
     showView('loading');
 
     auth.onAuthStateChanged((user) => {
-      if (stopWatching) {
-        stopWatching();
-        stopWatching = null;
-      }
+      stopWatching();
+      stopWatching = () => {};
       requestSent = false;
 
       if (!user) {
@@ -144,30 +159,63 @@ export function requireApproval() {
 
       showView('loading');
       const approvedRef = db.ref('approved/' + user.uid);
-      const onChange = (snapshot) => {
-        if (snapshot.val() === true) {
-          unlocked = true;
-          overlay.classList.add('hidden');
-          resolve(user);
-          return;
-        }
-        if (unlocked) {
-          location.reload();
-          return;
-        }
-        showView('waiting');
-        if (!requestSent) {
-          requestSent = true;
-          sendAccessRequest(user);
-        }
-      };
+      const rejectedRef = db.ref('rejected/' + user.uid);
+      let evaluation = 0;
+
       const onError = (error) => {
-        console.error('Approval check failed:', error);
+        console.error('Access check failed:', error);
         showView('login');
-        messageEl.textContent = 'Could not check approval. Check the Firebase database rules.';
+        messageEl.textContent = 'Could not check access. Check your connection and database rules.';
       };
-      approvedRef.on('value', onChange, onError);
-      stopWatching = () => approvedRef.off('value', onChange);
+
+      const evaluateAccess = async () => {
+        const currentEvaluation = ++evaluation;
+        try {
+          const [approvedSnapshot, rejectedSnapshot] = await Promise.all([
+            approvedRef.once('value'),
+            rejectedRef.once('value')
+          ]);
+          if (currentEvaluation !== evaluation) return;
+
+          if (approvedSnapshot.val() === true) {
+            unlocked = true;
+            overlay.classList.add('hidden');
+            resolve(user);
+            return;
+          }
+          if (unlocked) {
+            location.reload();
+            return;
+          }
+          if (rejectedSnapshot.val() === true) {
+            showView('rejected');
+            return;
+          }
+
+          showView('waiting');
+          if (!requestSent) {
+            requestSent = true;
+            waitingMessage.textContent = 'Sending your access request…';
+            try {
+              await sendAccessRequest(user);
+              waitingMessage.textContent = 'Your request has been sent. An administrator must approve access.';
+            } catch (error) {
+              requestSent = false;
+              console.error('Could not send access request:', error);
+              waitingMessage.textContent = 'Request could not be sent. Use the retry button.';
+            }
+          }
+        } catch (error) {
+          onError(error);
+        }
+      };
+
+      approvedRef.on('value', evaluateAccess, onError);
+      rejectedRef.on('value', evaluateAccess, onError);
+      stopWatching = () => {
+        approvedRef.off('value', evaluateAccess);
+        rejectedRef.off('value', evaluateAccess);
+      };
     });
   });
 }

@@ -1,58 +1,44 @@
 # Firebase administrator setup
 
-The database rules use a Firebase Authentication custom claim named `admin`.
-Do not put an administrator UID or service-account key in browser JavaScript.
+The web app uses Firebase Authentication and Realtime Database. Administrator privileges are granted with the Firebase Authentication custom claim `admin: true`. Never put a service-account key in browser code.
 
-## 1. Install the Admin SDK locally
+## Administrator setup
 
-Use a trusted computer and a private working copy of this repository:
+1. Use a trusted computer and install the Admin SDK in a private working copy:
+   `npm install firebase-admin`.
+2. Create a service account in Firebase Console → Project settings → Service accounts.
+3. Store its JSON key outside the repository with owner-only file permissions.
+4. Set `GOOGLE_APPLICATION_CREDENTIALS` to that key and run:
 
-```bash
-npm install firebase-admin
-```
+   ```bash
+   GOOGLE_APPLICATION_CREDENTIALS="/secure/path/service-account.json" node scripts/set-admin-claim.cjs FIREBASE_AUTH_UID
+   ```
 
-Create a service account in Firebase Console → Project settings → Service accounts.
-Download its JSON key to a location outside this repository. Never commit or share it.
+5. Sign out and sign back in so the browser receives the refreshed admin claim.
 
-## 2. Set the admin claim
+The app checks the claim from the signed-in user's ID token. Only admins see the Admin button.
 
-Set `GOOGLE_APPLICATION_CREDENTIALS` to the downloaded key path and run this
-script with the administrator's Firebase Authentication UID:
+## Review access requests
 
-```bash
-GOOGLE_APPLICATION_CREDENTIALS="/secure/path/service-account.json" node scripts/set-admin-claim.cjs YOUR_FIREBASE_AUTH_UID
-```
+Open **Admin → Access requests**.
 
-The script preserves existing custom claims and adds `admin: true`. Sign out and
-sign back in (or force-refresh the ID token) so the browser receives the new claim.
+- **Approve** adds `approved/{uid}: true`, clears any rejection, and removes the pending request in one Realtime Database multi-location update.
+- **Reject** adds `rejected/{uid}: true` and removes the pending request.
+- A rejected account remains a Firebase Authentication account, but the app keeps it outside the map until an administrator approves it later.
 
-## 3. Approve a family member
+## Realtime Database rules
 
-In Firebase Console → Realtime Database → Data, set:
+The rules in `database.rules.json` support the admin panel and reject workflow. Deploy them to the `family-safety-tracking` Realtime Database only after reviewing them in the Firebase Rules Playground or Emulator Suite.
 
-```json
-approved: {
-  "FAMILY_MEMBER_AUTH_UID": true
-}
-```
+Verify these cases before using real family accounts:
 
-Only a user with the admin custom claim can write to `approved` or read `pending`.
-The app's signup flow creates an account and a pending access request. Approval is
-a separate administrator action.
-
-## 4. Deploy and verify rules
-
-Deploy `database.rules.json` to the Realtime Database for the
-`family-safety-tracking` project. Test at least these cases in the Firebase Rules
-Playground or Emulator Suite:
-
-- Signed-out users cannot read or write any data.
-- An authenticated, unapproved user can create only their own pending request.
-- An approved user can read family locations and write only their own location.
-- An admin can read pending requests and approve users.
-- A normal authenticated user cannot approve themselves or another user.
+- Signed-out users cannot read or write tracker data.
+- An unapproved user can create only their own pending request.
+- An unapproved user cannot read family locations, approve themselves, or change their rejection record.
+- An approved user can read family locations and write only their own location and SOS status.
+- An administrator can read pending requests and manage approval/rejection records.
+- A non-admin cannot read the pending queue or write approval/rejection records.
 
 ## Important
 
-The admin claim script requires trusted server-side credentials. Never expose the
-service-account JSON in the website, GitHub, a public issue, or chat.
+The Admin SDK service-account key is a server-side secret. Never commit it, upload it to the website, or paste it into chat. The Firebase web configuration in `js/config.js` is client configuration; database security must be enforced by the published Realtime Database rules.
