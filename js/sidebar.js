@@ -1,0 +1,151 @@
+import { auth, db } from './firebase.js';
+import { getUserName, setUserName } from './session.js';
+import { focusOn } from './map.js';
+
+const sidebar = document.getElementById('sidebar');
+const sidebarList = document.getElementById('sidebar-list');
+const toggleBtn = document.getElementById('sidebar-toggle');
+const closeBtn = document.getElementById('sidebar-close');
+const editNameBtn = document.getElementById('edit-name-btn');
+const notificationBtn = document.getElementById('notification-enable-btn');
+
+function timeAgo(timestamp) {
+  if (!timestamp) return 'unknown';
+  const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+  if (seconds < 60) return 'just now';
+  if (seconds < 3600) return Math.floor(seconds / 60) + 'm ago';
+  if (seconds < 86400) return Math.floor(seconds / 3600) + 'h ago';
+  return Math.floor(seconds / 86400) + 'd ago';
+}
+
+function setSidebarOpen(open) {
+  sidebar.classList.toggle('hidden', !open);
+  toggleBtn.setAttribute('aria-expanded', String(open));
+}
+
+function updateNotificationButton() {
+  if (!('Notification' in window)) {
+    notificationBtn.textContent = 'Notifications not supported';
+    notificationBtn.disabled = true;
+  } else if (Notification.permission === 'granted') {
+    notificationBtn.textContent = 'SOS notifications enabled';
+    notificationBtn.disabled = true;
+  } else if (Notification.permission === 'denied') {
+    notificationBtn.textContent = 'Allow notifications in browser settings';
+    notificationBtn.disabled = true;
+  } else {
+    notificationBtn.textContent = 'Enable SOS notifications';
+    notificationBtn.disabled = false;
+  }
+}
+
+export function initSidebar() {
+  toggleBtn.addEventListener('click', () => setSidebarOpen(sidebar.classList.contains('hidden')));
+  closeBtn.addEventListener('click', () => setSidebarOpen(false));
+  editNameBtn.addEventListener('click', editMyName);
+  updateNotificationButton();
+
+  notificationBtn.addEventListener('click', async () => {
+    if (!('Notification' in window)) return;
+    try {
+      await Notification.requestPermission();
+    } catch (error) {
+      console.error('Notification permission request failed:', error);
+    }
+    updateNotificationButton();
+  });
+
+  document.getElementById('sidebar-logout-btn').addEventListener('click', async () => {
+    if (!confirm('Log out of Family Tracker?')) return;
+    try {
+      await auth.signOut();
+    } catch (error) {
+      console.error('Logout failed:', error);
+      alert('Could not log out. Check your connection and try again.');
+    }
+  });
+}
+
+async function editMyName() {
+  const newName = prompt('Enter your display name:', getUserName());
+  if (newName === null) return;
+  const name = newName.trim();
+  if (!name || name.length > 40) {
+    alert('Enter a name between 1 and 40 characters.');
+    return;
+  }
+
+  const user = auth.currentUser;
+  if (!user) {
+    alert('You are not logged in.');
+    return;
+  }
+
+  try {
+    await user.updateProfile({ displayName: name });
+    await db.ref('locations/' + user.uid).update({ name });
+    setUserName(name);
+  } catch (error) {
+    console.error('Name update failed:', error);
+    alert('Could not save the name. Check your connection.');
+  }
+}
+
+export function updateSidebar(allLocations, myId) {
+  const locations = allLocations && typeof allLocations === 'object' ? allLocations : {};
+  sidebarList.replaceChildren();
+
+  Object.entries(locations).forEach(([id, person]) => {
+    if (!person || typeof person !== 'object') return;
+    const item = document.createElement('li');
+    const name = document.createElement('span');
+    const activity = document.createElement('span');
+    const locationAge = document.createElement('span');
+
+    name.className = 'person-name';
+    name.textContent = (typeof person.name === 'string' ? person.name : 'Unknown') +
+      (id === myId ? ' (you)' : '');
+    activity.className = 'last-seen';
+    activity.textContent = 'App active: ' + timeAgo(person.timestamp);
+    locationAge.className = 'location-age';
+    locationAge.textContent = 'Location updated: ' + timeAgo(person.locationTimestamp);
+    item.append(name, activity, locationAge);
+
+    if (Number.isFinite(person.accuracy) && person.accuracy > 0) {
+      const accuracy = document.createElement('span');
+      accuracy.className = 'location-age';
+      accuracy.textContent = 'Accuracy: about ' + Math.round(person.accuracy) + ' m';
+      item.appendChild(accuracy);
+    }
+
+    if (person.sos === true) {
+      item.classList.add('sos');
+      const alertTag = document.createElement('span');
+      alertTag.className = 'sos-tag';
+      alertTag.textContent = 'SOS ACTIVE';
+      item.appendChild(alertTag);
+    }
+
+    const validCoordinates = Number.isFinite(person.lat) && Number.isFinite(person.lng) &&
+      person.lat >= -90 && person.lat <= 90 && person.lng >= -180 && person.lng <= 180;
+
+    if (validCoordinates) {
+      item.tabIndex = 0;
+      item.setAttribute('role', 'button');
+      const focusMember = () => {
+        focusOn(person.lat, person.lng);
+        setSidebarOpen(false);
+      };
+      item.addEventListener('click', focusMember);
+      item.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          focusMember();
+        }
+      });
+    } else {
+      item.classList.add('no-location');
+    }
+    sidebarList.appendChild(item);
+  });
+}

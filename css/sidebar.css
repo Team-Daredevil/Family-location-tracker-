@@ -1,14 +1,14 @@
-/* The slide-in family list */
+/* Family list and its controls */
 #sidebar-toggle {
   position: absolute;
   top: 10px;
   right: 10px;
   z-index: 1001;
-  background: white;
-  border: none;
-  border-radius: 8px;
   padding: 8px 12px;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+  border: 0;
+  border-radius: 8px;
+  background: white;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.25);
   font-size: 14px;
   cursor: pointer;
 }
@@ -18,98 +18,105 @@
   top: 0;
   right: 0;
   height: 100%;
-  width: 240px;
-  background: white;
-  z-index: 1002;
-  box-shadow: -2px 0 6px rgba(0,0,0,0.3);
-  overflow-y: auto;
-  transition: transform 0.2s ease;
-}
-
-#sidebar.hidden {
-  transform: translateX(100%);
-}
-
-#sidebar h3 {
-  margin: 0;
+  width: min(280px, 86vw);
+  box-sizing: border-box;
   padding: 14px;
-  border-bottom: 1px solid #eee;
-  font-size: 15px;
+  background: white;
+  z-index: 1050;
+  box-shadow: -2px 0 8px rgba(0,0,0,0.25);
+  overflow-y: auto;
 }
 
-#edit-name-btn {
-  background: none;
-  border: none;
-  color: #2980b9;
-  font-size: 12px;
+.sidebar-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.sidebar-heading h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+#sidebar-close {
+  border: 0;
+  background: transparent;
+  font-size: 28px;
   cursor: pointer;
-  padding: 0;
-  margin-left: 6px;
+}
+
+#edit-name-btn,
+#notification-enable-btn,
+#sidebar-logout-btn {
+  width: 100%;
+  margin-top: 7px;
+  padding: 10px;
+  border: 1px solid #d5dbe0;
+  border-radius: 7px;
+  background: #f8fafb;
+  cursor: pointer;
+}
+
+#notification-enable-btn {
+  color: #236b9b;
+}
+
+#notification-enable-btn:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+#sidebar-logout-btn {
+  margin-top: 14px;
+  color: #a12622;
 }
 
 #sidebar-list {
   list-style: none;
-  margin: 0;
+  margin: 12px -14px 0;
   padding: 0;
 }
 
 #sidebar-list li {
-  padding: 10px 14px;
-  border-bottom: 1px solid #f0f0f0;
+  padding: 11px 14px;
+  border-top: 1px solid #edf0f2;
   font-size: 13px;
   cursor: pointer;
 }
 
+#sidebar-list li:focus {
+  outline: 2px solid #236b9b;
+  outline-offset: -2px;
+}
+
 #sidebar-list li .person-name {
-  font-weight: bold;
   display: block;
+  font-weight: 700;
 }
 
-#sidebar-list li .last-seen {
-  color: #777;
-  font-size: 12px;
-}
-
-#sidebar-list li .distance {
+#sidebar-list li .last-seen,
+#sidebar-list li .location-age {
   display: block;
-  color: #2980b9;
+  margin-top: 3px;
+  color: #66717a;
   font-size: 12px;
-  font-weight: 600;
-  margin-top: 2px;
-}
-
-#sidebar-list li .battery {
-  display: inline-block;
-  margin-top: 2px;
-  font-size: 12px;
-  color: #555;
-}
-
-#sidebar-list li .battery.low {
-  color: #c0392b;
-  font-weight: bold;
 }
 
 #sidebar-list li.sos {
-  background: #fdecea;
+  background: #fff0ef;
 }
 
 #sidebar-list li .sos-tag {
   display: block;
-  color: #c0392b;
-  font-weight: bold;
-  font-size: 12px;
-  margin-top: 2px;
+  margin-top: 4px;
+  color: #b42318;
+  font-size: 11px;
+  font-weight: 800;
 }
 
-#sidebar-list li.stale {
-  opacity: 0.6;
-}
-
-#sidebar-list li .stale-tag {
-  display: block;
-  color: #7f8c8d;
-  font-weight: bold;
-  font-size: 12px;
-  margin-top: 2px;
+#sidebar-list li.no-location {
+  opacity: 0.65;
+  cursor: default;
 }

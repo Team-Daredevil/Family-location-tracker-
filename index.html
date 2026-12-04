@@ -3,23 +3,24 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Family Live Location Tracker</title>
+<meta name="theme-color" content="#172b3a" />
+<title>Family Location Tracker</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <link rel="stylesheet" href="css/base.css" />
 <link rel="stylesheet" href="css/map.css" />
 <link rel="stylesheet" href="css/sidebar.css" />
-<link rel="stylesheet" href="css/games.css" />
 <link rel="stylesheet" href="css/auth.css" />
+<link rel="stylesheet" href="css/admin.css" />
 </head>
 <body>
 <div id="auth-overlay">
   <div id="auth-card">
-    <div id="auth-loading-view"><p>Loading...</p></div>
+    <div id="auth-loading-view"><p>Checking your access…</p></div>
     <div id="auth-login-view" class="hidden">
-      <h1>📍 Family Tracker</h1>
+      <h1>Family Tracker</h1>
       <p id="auth-subtitle">Log in to continue</p>
       <form id="auth-form">
-        <input id="auth-name" class="hidden" type="text" placeholder="Your name" autocomplete="name" />
+        <input id="auth-name" class="hidden" type="text" placeholder="Your name" autocomplete="name" maxlength="40" />
         <input id="auth-email" type="email" placeholder="Email" autocomplete="email" required />
         <input id="auth-password" type="password" placeholder="Password" autocomplete="current-password" required />
         <button id="auth-submit" type="submit">Log in</button>
@@ -29,43 +30,50 @@
       <button id="auth-forgot" class="auth-link-btn" type="button">Forgot password?</button>
     </div>
     <div id="auth-waiting-view" class="hidden">
-      <h1>⏳ Waiting for approval</h1>
-      <p>Your request has been sent. An administrator must approve your account.</p>
+      <h1>Request pending</h1>
+      <p id="auth-waiting-message" role="status" aria-live="polite">Your account is waiting for an administrator to approve access.</p>
+      <button id="auth-retry-request" class="auth-link-btn" type="button">Retry sending request</button>
       <button id="auth-logout-btn" class="auth-link-btn" type="button">Log out</button>
     </div>
+    <div id="auth-rejected-view" class="hidden">
+      <h1>Access not approved</h1>
+      <p>An administrator has not approved this account. Contact your family administrator if you think this is a mistake.</p>
+      <button id="auth-rejected-logout-btn" class="auth-link-btn" type="button">Log out</button>
+    </div>
   </div>
 </div>
-<div id="status">Getting your location...</div>
-<button id="sidebar-toggle">☰ Family</button>
-<button id="games-btn">🎮 Games</button>
-<div id="sidebar" class="hidden">
-  <h3>Family Members <button id="edit-name-btn">✏️ Edit my name</button></h3>
+
+<div id="status" role="status" aria-live="polite">Waiting for location permission…</div>
+<button id="sidebar-toggle" type="button" aria-controls="sidebar" aria-expanded="false">Family</button>
+<button id="admin-toggle" class="hidden" type="button" aria-controls="admin-panel" aria-expanded="false">Admin</button>
+
+<aside id="sidebar" class="hidden" aria-label="Family members">
+  <div class="sidebar-heading">
+    <h2>Family members</h2>
+    <button id="sidebar-close" type="button" aria-label="Close family panel">×</button>
+  </div>
+  <button id="edit-name-btn" type="button">Edit my name</button>
+  <button id="notification-enable-btn" type="button">Enable SOS notifications</button>
   <ul id="sidebar-list"></ul>
-</div>
-<div id="games-modal" class="hidden">
-  <div id="games-modal-inner">
-    <button id="games-close-btn">✕ Close</button>
-    <div id="games-menu">
-      <h2>🎮 Games</h2>
-      <button class="game-menu-btn" id="open-ttt-btn">⭕ Tic-Tac-Toe</button>
-      <button class="game-menu-btn" id="open-treasure-btn">🗺️ Treasure Hunt</button>
-    </div>
-    <div id="ttt-view" class="hidden">
-      <button class="game-back-btn" id="ttt-back-btn">← Back</button>
-      <h2>⭕ Tic-Tac-Toe</h2><div id="ttt-status">Loading...</div><div id="ttt-board"></div>
-      <button class="game-menu-btn" id="ttt-new-btn">Start New Game</button>
-    </div>
-    <div id="treasure-view" class="hidden">
-      <button class="game-back-btn" id="treasure-back-btn">← Back</button>
-      <h2>🗺️ Treasure Hunt</h2><div id="treasure-status">Loading...</div><div id="treasure-distance"></div>
-      <button class="game-menu-btn" id="treasure-start-btn">Hide Treasure Here (become host)</button>
-      <button class="game-menu-btn" id="treasure-cancel-btn">Cancel Hunt</button>
-    </div>
+  <button id="sidebar-logout-btn" type="button">Log out</button>
+</aside>
+
+<aside id="admin-panel" class="hidden" aria-label="Administrator panel">
+  <div class="admin-panel-heading">
+    <h2>Access requests</h2>
+    <button id="admin-close" type="button" aria-label="Close admin panel">×</button>
   </div>
-</div>
-<div id="map"></div>
-<button id="sos-btn">🆘 SOS</button>
-<button id="shake-btn">⚪ Shock Detection OFF</button>
+  <p id="admin-message" role="status" aria-live="polite">Review new and rejected requests here.</p>
+  <h3>Pending approval</h3>
+  <ul id="pending-list"></ul>
+  <h3>Rejected requests</h3>
+  <ul id="rejected-list"></ul>
+</aside>
+
+<div id="map" aria-label="Family location map"></div>
+<div id="sos-alert" class="hidden" role="alert" aria-live="assertive"></div>
+<button id="sos-btn" type="button" aria-pressed="false">SOS</button>
+
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
