@@ -1,0 +1,9 @@
+{
+  "name": "family-location-tracker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "check": "node --check js/main.js && node --check js/location.js && node --check js/sidebar.js && node --check js/push.js && node --check js/sos.js && node --check js/map.js && node --check functions/index.js"
+  }
+}

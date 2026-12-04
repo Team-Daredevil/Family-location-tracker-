@@ -4,7 +4,11 @@ on:
   push:
     branches:
       - feature/family-tracker-core-admin-sos
+      - feature/location-reliability-background-sos
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   static-checks:
@@ -18,6 +22,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Run location freshness unit tests
+        run: npm test
+
       - name: Check JavaScript syntax
         run: |
           set -eu
@@ -25,6 +32,7 @@ jobs:
             cp "$file" /tmp/tracker-check.mjs
             node --check /tmp/tracker-check.mjs
           done
+          node --check functions/index.js
 
       - name: Validate Firebase rules and app references
         run: |
