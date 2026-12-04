@@ -1,73 +1,87 @@
-// My GPS: read it, show it on the map, push it to Firebase.
-// Plus the live feed of everyone's locations.
 import { db } from './firebase.js';
 import { getUserId, getUserName } from './session.js';
 import { updateMyPosition } from './map.js';
 
 let lastLat = null;
 let lastLng = null;
-const positionListeners = []; // other files (like the treasure hunt) can ask "tell me when I move"
+let watchId = null;
+let heartbeatId = null;
+const positionListeners = [];
 
-// Other files use this instead of reading lastLat/lastLng directly
 export function getLastPosition() {
   return lastLat === null ? null : { lat: lastLat, lng: lastLng };
 }
 
 export function onPosition(callback) {
-  positionListeners.push(callback);
+  if (typeof callback === 'function') positionListeners.push(callback);
+}
+
+export function stopLocationSharing() {
+  if (watchId !== null) {
+    navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+  }
+  if (heartbeatId !== null) {
+    clearInterval(heartbeatId);
+    heartbeatId = null;
+  }
 }
 
 export function startLocationSharing() {
   const statusEl = document.getElementById('status');
-
   if (!navigator.geolocation) {
-    statusEl.textContent = 'Geolocation not supported by this browser.';
+    statusEl.textContent = 'Geolocation is not supported by this browser.';
     return;
   }
+  if (watchId !== null || heartbeatId !== null) stopLocationSharing();
 
-  navigator.geolocation.watchPosition(
-    (position) => {
-      const lat = position.coords.latitude;
-      const lng = position.coords.longitude;
-      const accuracy = position.coords.accuracy; // in meters
-
+  watchId = navigator.geolocation.watchPosition(
+    async (position) => {
+      const { latitude: lat, longitude: lng, accuracy } = position.coords;
       statusEl.textContent = `Lat: ${lat.toFixed(5)}, Lng: ${lng.toFixed(5)} (±${Math.round(accuracy)}m)`;
       updateMyPosition(lat, lng, accuracy);
-
       lastLat = lat;
       lastLng = lng;
-      db.ref('locations/' + getUserId()).set({
-        name: getUserName(),
-        lat: lat,
-        lng: lng,
-        timestamp: Date.now()
+      try {
+        await db.ref('locations/' + getUserId()).set({
+          name: getUserName(), lat, lng,
+          timestamp: firebase.database.ServerValue.TIMESTAMP
+        });
+      } catch (error) {
+        console.error('Could not publish location:', error);
+        statusEl.textContent = 'Location found, but could not sync with Firebase.';
+      }
+      positionListeners.forEach((callback) => {
+        try { callback(lat, lng); }
+        catch (error) { console.error('Location listener failed:', error); }
       });
-
-      positionListeners.forEach((callback) => callback(lat, lng));
     },
     (error) => {
       statusEl.textContent = 'Location error: ' + error.message;
-      console.error(error);
+      console.error('Geolocation error:', error);
     },
-    {
-      enableHighAccuracy: true,
-      maximumAge: 10000,
-      timeout: 25000
-    }
+    { enableHighAccuracy: true, maximumAge: 10000, timeout: 25000 }
   );
 
-  // Heartbeat: refresh our timestamp every 15s even if we haven't moved,
-  // so family always sees a fresh "last seen" while this tab stays open.
-  setInterval(() => {
-    if (lastLat !== null && lastLng !== null) {
-      db.ref('locations/' + getUserId()).update({ timestamp: Date.now() });
+  heartbeatId = setInterval(async () => {
+    if (lastLat === null || lastLng === null) return;
+    try {
+      await db.ref('locations/' + getUserId()).update({
+        timestamp: firebase.database.ServerValue.TIMESTAMP
+      });
+    } catch (error) {
+      console.error('Location heartbeat failed:', error);
     }
   }, 15000);
 }
 
-// Live feed of EVERYONE's location (including mine). Calls back on every change.
 export function listenToFamily(callback) {
-  db.ref('locations').on('value', (snapshot) => {
-    callback(snapshot.val() || {});
-  });
+  const locationsRef = db.ref('locations');
+  const listener = (snapshot) => callback(snapshot.val() || {});
+  const onError = (error) => {
+    console.error('Family location listener failed:', error);
+    document.getElementById('status').textContent = 'Cannot read family locations. Check access and connection.';
+  };
+  locationsRef.on('value', listener, onError);
+  return () => locationsRef.off('value', listener);
 }
