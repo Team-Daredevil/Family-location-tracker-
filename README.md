@@ -11,6 +11,12 @@ A lightweight family safety web app for approved family members to share their c
 - Administrator approval, rejection and restoration workflow
 - Optional Firebase Cloud Messaging background SOS notifications (requires setup; see below)
 
+## Install the app
+
+Open the hosted tracker over HTTPS in a supported browser and choose **Install app** or **Add to Home Screen**. On browsers that do not show an install prompt, use the browser menu to install it manually.
+
+The shared service worker caches the application shell and same-origin static files. The live map, map tiles, Firebase authentication, database updates and push delivery still require a working network connection. Offline mode does not show live or newly refreshed family locations.
+
 ## Project structure
 
 - `index.html` — application shell
