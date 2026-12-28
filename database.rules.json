@@ -3,68 +3,75 @@
     ".read": false,
     ".write": false,
     "approved": {
-      "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || auth.token.admin === true)",
-        ".write": "auth != null && auth.token.admin === true"
-      }
+      ".read": "auth != null && auth.token.admin === true",
+      "$uid": { ".read": "auth != null && (auth.uid === $uid || auth.token.admin === true)", ".write": "auth != null && auth.token.admin === true" }
     },
     "rejected": {
       ".read": "auth != null && auth.token.admin === true",
-      "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || auth.token.admin === true)",
-        ".write": "auth != null && auth.token.admin === true"
-      }
+      "$uid": { ".read": "auth != null && (auth.uid === $uid || auth.token.admin === true)", ".write": "auth != null && auth.token.admin === true" }
     },
     "pending": {
       ".read": "auth != null && auth.token.admin === true",
       "$uid": {
         ".write": "auth != null && (auth.uid === $uid || auth.token.admin === true)",
         ".validate": "newData.hasChildren(['name', 'email', 'requestedAt'])",
-        "name": {
-          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
-        },
-        "email": {
-          ".validate": "newData.isString() && newData.val().length <= 254"
-        },
-        "requestedAt": {
-          ".validate": "newData.isNumber()"
-        },
-        "$other": {
-          ".validate": false
-        }
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40" },
+        "email": { ".validate": "newData.isString() && newData.val().length <= 254" },
+        "requestedAt": { ".validate": "newData.isNumber()" },
+        "$other": { ".validate": false }
       }
     },
     "locations": {
       ".read": "auth != null && (auth.token.admin === true || root.child('approved').child(auth.uid).val() === true)",
       "$uid": {
         ".write": "auth != null && auth.uid === $uid && root.child('approved').child(auth.uid).val() === true",
-        "name": {
-          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
-        },
-        "lat": {
-          ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90"
-        },
-        "lng": {
-          ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180"
-        },
-        "accuracy": {
-          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5000"
-        },
-        "timestamp": {
-          ".validate": "newData.isNumber()"
-        },
-        "locationTimestamp": {
-          ".validate": "newData.isNumber()"
-        },
-        "sos": {
-          ".validate": "newData.isBoolean()"
-        },
-        "sosAt": {
-          ".validate": "!newData.exists() || newData.isNumber()"
-        },
-        "$other": {
-          ".validate": false
-        }
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40" },
+        "lat": { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" },
+        "lng": { ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180" },
+        "accuracy": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5000" },
+        "timestamp": { ".validate": "newData.isNumber()" },
+        "locationTimestamp": { ".validate": "newData.isNumber()" },
+        "sos": { ".validate": "newData.isBoolean()" },
+        "sosAt": { ".validate": "!newData.exists() || newData.isNumber()" },
+        "$other": { ".validate": false }
+      }
+    },
+    "telemetry": {
+      ".read": "auth != null && (auth.token.admin === true || root.child('approved').child(auth.uid).val() === true)",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && root.child('approved').child(auth.uid).val() === true",
+        "accuracy": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5000" },
+        "speed": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 150" },
+        "movement": { ".validate": "newData.isString() && (newData.val() === 'Driving' || newData.val() === 'Walking' || newData.val() === 'Stationary')" },
+        "batteryLevel": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+        "charging": { ".validate": "newData.isBoolean()" },
+        "updatedAt": { ".validate": "newData.isNumber()" },
+        "$other": { ".validate": false }
+      }
+    },
+    "checkins": {
+      ".read": "auth != null && (auth.token.admin === true || root.child('approved').child(auth.uid).val() === true)",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && root.child('approved').child(auth.uid).val() === true",
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40" },
+        "status": { ".validate": "newData.val() === 'safe'" },
+        "lat": { ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= -90 && newData.val() <= 90)" },
+        "lng": { ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= -180 && newData.val() <= 180)" },
+        "checkedInAt": { ".validate": "newData.isNumber()" },
+        "$other": { ".validate": false }
+      }
+    },
+    "safeZones": {
+      ".read": "auth != null && (auth.token.admin === true || root.child('approved').child(auth.uid).val() === true)",
+      "$zoneId": {
+        ".write": "auth != null && auth.token.admin === true",
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40" },
+        "lat": { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" },
+        "lng": { ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180" },
+        "radius": { ".validate": "newData.isNumber() && newData.val() >= 50 && newData.val() <= 5000" },
+        "createdBy": { ".validate": "newData.isString() && newData.val() === auth.uid" },
+        "createdAt": { ".validate": "newData.isNumber()" },
+        "$other": { ".validate": false }
       }
     },
     "pushTokens": {
@@ -73,15 +80,9 @@
         ".write": "auth != null && auth.uid === $uid && root.child('approved').child(auth.uid).val() === true",
         "$tokenId": {
           ".validate": "newData.hasChildren(['token', 'updatedAt'])",
-          "token": {
-            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 4096"
-          },
-          "updatedAt": {
-            ".validate": "newData.isNumber()"
-          },
-          "$other": {
-            ".validate": false
-          }
+          "token": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 4096" },
+          "updatedAt": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
         }
       }
     }

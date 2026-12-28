@@ -2,13 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="theme-color" content="#172b3a" />
-<meta name="description" content="A private family safety app for sharing live locations and sending SOS alerts." />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#101b2a" />
+<meta name="description" content="Private family location sharing and emergency safety." />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<meta name="apple-mobile-web-app-title" content="Family Tracker" />
 <link rel="manifest" href="./manifest.webmanifest" />
 <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg" />
 <link rel="apple-touch-icon" href="./icons/icon-192.svg" />
@@ -22,16 +21,51 @@
 <link rel="stylesheet" href="css/pwa.css" />
 </head>
 <body>
+<div id="map" aria-label="Family location map"></div>
+<div class="map-topbar">
+  <div id="status" role="status" aria-live="polite"><span class="status-dot"></span><span id="status-text">Preparing map…</span></div>
+  <div class="map-actions">
+    <button id="sidebar-toggle" class="glass-control" type="button" aria-controls="sidebar" aria-expanded="false">☰ Family</button>
+    <button id="theme-toggle" class="glass-control icon-control" type="button" aria-label="Switch map theme">☾</button>
+    <button id="locate-btn" class="glass-control icon-control" type="button" aria-label="Locate me">◎</button>
+    <button id="wake-lock-btn" class="glass-control compact-control" type="button" aria-pressed="false">Keep awake</button>
+    <button id="admin-toggle" class="glass-control hidden" type="button" aria-controls="admin-panel" aria-expanded="false">Admin</button>
+  </div>
+</div>
 <div id="pwa-bar" role="status" aria-live="polite">
   <span id="pwa-connection-status">Checking connection…</span>
-  <button id="pwa-install-btn" type="button">Install app</button>
+  <button id="pwa-install-btn" type="button">Install</button>
 </div>
+<aside id="sidebar" class="glass-panel hidden" aria-label="Family members">
+  <div class="sidebar-heading"><div><p class="panel-kicker">YOUR CIRCLE</p><h2>Family</h2></div><button id="sidebar-close" type="button" aria-label="Close family panel">×</button></div>
+  <button id="edit-name-btn" class="panel-action" type="button">✏️ Edit my name</button>
+  <div id="device-telemetry" class="telemetry-grid"><div><span>Battery</span><strong>Checking…</strong></div><div><span>Movement</span><strong>Waiting for GPS</strong></div><div><span>GPS accuracy</span><strong>—</strong></div><div><span>Area</span><strong>Waiting for location</strong></div></div>
+  <button id="notification-enable-btn" class="panel-action" type="button">Enable SOS notifications</button>
+  <button id="checkin-btn" class="panel-action checkin-action" type="button">📍 Check in safely</button>
+  <div class="section-heading"><h3>Family members</h3><span id="member-count">0</span></div>
+  <ul id="sidebar-list"></ul>
+  <div class="sidebar-footer"><button id="sidebar-logout-btn" class="panel-action danger-action" type="button">Log out</button></div>
+</aside>
+<aside id="admin-panel" class="glass-panel hidden" aria-label="Administrator panel">
+  <div class="sidebar-heading"><div><p class="panel-kicker">FAMILY CONTROL</p><h2>Admin panel</h2></div><button id="admin-close" type="button" aria-label="Close admin panel">×</button></div>
+  <p id="admin-message" role="status" aria-live="polite">Manage access and safe zones.</p>
+  <div class="section-heading"><h3>Pending approval</h3></div><ul id="pending-list"></ul>
+  <div class="section-heading"><h3>Approved members</h3></div><ul id="approved-list"></ul>
+  <div class="section-heading"><h3>Rejected requests</h3></div><ul id="rejected-list"></ul>
+  <div class="section-heading"><h3>New safe zone</h3></div>
+  <label class="field-label" for="zone-name">Zone name</label><input id="zone-name" maxlength="40" placeholder="Home, School, Work" />
+  <label class="field-label" for="zone-radius">Radius (metres)</label><input id="zone-radius" type="number" min="50" max="5000" value="200" />
+  <button id="zone-create-btn" class="panel-action checkin-action" type="button">Create zone at my location</button>
+  <ul id="zone-list"></ul>
+</aside>
+<div id="toast" class="glass-toast hidden" role="status" aria-live="polite"></div>
+<div id="sos-alert" class="hidden" role="alert" aria-live="assertive"></div>
+<button id="sos-btn" type="button" aria-pressed="false"><span class="sos-ring"></span><span id="sos-label">HOLD FOR SOS</span></button>
 <div id="auth-overlay">
   <div id="auth-card">
     <div id="auth-loading-view"><p>Checking your access…</p></div>
     <div id="auth-login-view" class="hidden">
-      <h1>Family Tracker</h1>
-      <p id="auth-subtitle">Log in to continue</p>
+      <p class="panel-kicker">PRIVATE FAMILY NETWORK</p><h1>Family Tracker</h1><p id="auth-subtitle">Log in to continue</p>
       <form id="auth-form">
         <input id="auth-name" class="hidden" type="text" placeholder="Your name" autocomplete="name" maxlength="40" />
         <input id="auth-email" type="email" placeholder="Email" autocomplete="email" required />
@@ -42,51 +76,10 @@
       <button id="auth-toggle" class="auth-link-btn" type="button">New here? Request access</button>
       <button id="auth-forgot" class="auth-link-btn" type="button">Forgot password?</button>
     </div>
-    <div id="auth-waiting-view" class="hidden">
-      <h1>Request pending</h1>
-      <p id="auth-waiting-message" role="status" aria-live="polite">Your account is waiting for an administrator to approve access.</p>
-      <button id="auth-retry-request" class="auth-link-btn" type="button">Retry sending request</button>
-      <button id="auth-logout-btn" class="auth-link-btn" type="button">Log out</button>
-    </div>
-    <div id="auth-rejected-view" class="hidden">
-      <h1>Access not approved</h1>
-      <p>An administrator has not approved this account. Contact your family administrator if you think this is a mistake.</p>
-      <button id="auth-rejected-logout-btn" class="auth-link-btn" type="button">Log out</button>
-    </div>
+    <div id="auth-waiting-view" class="hidden"><h1>Request pending</h1><p id="auth-waiting-message" role="status" aria-live="polite">Your account is waiting for approval.</p><button id="auth-retry-request" class="auth-link-btn" type="button">Retry sending request</button><button id="auth-logout-btn" class="auth-link-btn" type="button">Log out</button></div>
+    <div id="auth-rejected-view" class="hidden"><h1>Access not approved</h1><p>An administrator has not approved this account.</p><button id="auth-rejected-logout-btn" class="auth-link-btn" type="button">Log out</button></div>
   </div>
 </div>
-
-<div id="status" role="status" aria-live="polite">Waiting for location permission…</div>
-<button id="sidebar-toggle" type="button" aria-controls="sidebar" aria-expanded="false">Family</button>
-<button id="admin-toggle" class="hidden" type="button" aria-controls="admin-panel" aria-expanded="false">Admin</button>
-
-<aside id="sidebar" class="hidden" aria-label="Family members">
-  <div class="sidebar-heading">
-    <h2>Family members</h2>
-    <button id="sidebar-close" type="button" aria-label="Close family panel">×</button>
-  </div>
-  <button id="edit-name-btn" type="button">Edit my name</button>
-  <button id="notification-enable-btn" type="button">Enable background SOS alerts</button>
-  <ul id="sidebar-list"></ul>
-  <button id="sidebar-logout-btn" type="button">Log out</button>
-</aside>
-
-<aside id="admin-panel" class="hidden" aria-label="Administrator panel">
-  <div class="admin-panel-heading">
-    <h2>Access requests</h2>
-    <button id="admin-close" type="button" aria-label="Close admin panel">×</button>
-  </div>
-  <p id="admin-message" role="status" aria-live="polite">Review new and rejected requests here.</p>
-  <h3>Pending approval</h3>
-  <ul id="pending-list"></ul>
-  <h3>Rejected requests</h3>
-  <ul id="rejected-list"></ul>
-</aside>
-
-<div id="map" aria-label="Family location map"></div>
-<div id="sos-alert" class="hidden" role="alert" aria-live="assertive"></div>
-<button id="sos-btn" type="button" aria-pressed="false">SOS</button>
-
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>

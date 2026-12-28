@@ -6,203 +6,109 @@ const closeButton = document.getElementById('admin-close');
 const message = document.getElementById('admin-message');
 const pendingList = document.getElementById('pending-list');
 const rejectedList = document.getElementById('rejected-list');
-
-let pendingRef = null;
-let rejectedRef = null;
-let pendingListener = null;
-let rejectedListener = null;
-let pendingError = null;
-let rejectedError = null;
+const approvedList = document.getElementById('approved-list');
+let refs = [];
 
 function setPanelOpen(open) {
   panel.classList.toggle('hidden', !open);
   toggle.setAttribute('aria-expanded', String(open));
-  if (open) startListening();
-  else stopListening();
+  if (open) startListening(); else stopListening();
 }
-
-function stopListening() {
-  if (pendingRef && pendingListener) pendingRef.off('value', pendingListener);
-  if (pendingRef && pendingError) pendingRef.off('value', pendingError);
-  if (rejectedRef && rejectedListener) rejectedRef.off('value', rejectedListener);
-  if (rejectedRef && rejectedError) rejectedRef.off('value', rejectedError);
-  pendingRef = null;
-  rejectedRef = null;
-  pendingListener = null;
-  rejectedListener = null;
-  pendingError = null;
-  rejectedError = null;
+function stopListening() { refs.forEach(({ ref, listener }) => ref.off('value', listener)); refs = []; }
+function listen(path, callback) {
+  const ref = db.ref(path);
+  const listener = (snapshot) => callback(snapshot.val() || {});
+  ref.on('value', listener, (error) => { console.error(path + ' listener failed:', error); message.textContent = 'Could not load ' + path + '. Check admin permissions.'; });
+  refs.push({ ref, listener });
 }
-
-function startListening() {
-  if (pendingRef || rejectedRef) return;
-  pendingRef = db.ref('pending');
-  rejectedRef = db.ref('rejected');
-
-  pendingListener = (snapshot) => renderPending(snapshot.val() || {});
-  rejectedListener = (snapshot) => renderRejected(snapshot.val() || {});
-  pendingError = (error) => {
-    console.error('Pending request listener failed:', error);
-    message.textContent = 'Cannot load pending requests. Check admin database permissions.';
-  };
-  rejectedError = (error) => {
-    console.error('Rejected request listener failed:', error);
-    message.textContent = 'Cannot load rejected requests. Check admin database permissions.';
-  };
-
-  pendingRef.on('value', pendingListener, pendingError);
-  rejectedRef.on('value', rejectedListener, rejectedError);
-}
-
-function createRequestDetails(request) {
+function requestDetails(request) {
   const details = document.createElement('div');
   const name = document.createElement('strong');
   const email = document.createElement('span');
-  const date = document.createElement('small');
-
-  name.textContent = typeof request.name === 'string' ? request.name : 'Unknown';
-  email.textContent = typeof request.email === 'string' ? request.email : 'No email supplied';
-  date.textContent = request.requestedAt
-    ? 'Requested ' + new Date(request.requestedAt).toLocaleString()
-    : 'Request date unavailable';
+  name.textContent = request.name || 'Unknown';
+  email.textContent = request.email || 'No email';
   details.className = 'request-details';
-  details.append(name, email, date);
+  details.append(name, email);
   return details;
 }
+function emptyItem(text) { const item = document.createElement('li'); item.className = 'empty-request-list'; item.textContent = text; return item; }
 
 function renderPending(requests) {
   pendingList.replaceChildren();
-  const entries = Object.entries(requests).filter(([, request]) =>
-    request && typeof request === 'object'
-  );
-
-  if (!entries.length) {
-    const empty = document.createElement('li');
-    empty.className = 'empty-request-list';
-    empty.textContent = 'No pending requests.';
-    pendingList.appendChild(empty);
-    return;
-  }
-
+  const entries = Object.entries(requests).filter(([, value]) => value && typeof value === 'object');
+  if (!entries.length) { pendingList.appendChild(emptyItem('No pending requests.')); return; }
   entries.forEach(([uid, request]) => {
     const item = document.createElement('li');
     const actions = document.createElement('div');
-    const approveButton = document.createElement('button');
-    const rejectButton = document.createElement('button');
-
+    const approve = document.createElement('button');
+    const reject = document.createElement('button');
     actions.className = 'request-actions';
-    approveButton.type = 'button';
-    approveButton.textContent = 'Approve';
-    approveButton.className = 'approve-request';
-    rejectButton.type = 'button';
-    rejectButton.textContent = 'Reject';
-    rejectButton.className = 'reject-request';
-
-    approveButton.addEventListener('click', () =>
-      reviewPending(uid, request, 'approve', approveButton, rejectButton)
-    );
-    rejectButton.addEventListener('click', () =>
-      reviewPending(uid, request, 'reject', approveButton, rejectButton)
-    );
-
-    actions.append(approveButton, rejectButton);
-    item.append(createRequestDetails(request), actions);
-    pendingList.appendChild(item);
+    approve.className = 'approve-request'; approve.textContent = 'Approve'; approve.type = 'button';
+    reject.className = 'reject-request'; reject.textContent = 'Reject'; reject.type = 'button';
+    approve.addEventListener('click', () => reviewPending(uid, request, true, approve, reject));
+    reject.addEventListener('click', () => reviewPending(uid, request, false, approve, reject));
+    actions.append(approve, reject); item.append(requestDetails(request), actions); pendingList.appendChild(item);
   });
 }
-
 function renderRejected(requests) {
   rejectedList.replaceChildren();
-  const entries = Object.entries(requests).filter(([, request]) =>
-    request && typeof request === 'object'
-  );
-
-  if (!entries.length) {
-    const empty = document.createElement('li');
-    empty.className = 'empty-request-list';
-    empty.textContent = 'No rejected requests.';
-    rejectedList.appendChild(empty);
-    return;
-  }
-
+  const entries = Object.entries(requests).filter(([, value]) => value && typeof value === 'object');
+  if (!entries.length) { rejectedList.appendChild(emptyItem('No rejected requests.')); return; }
   entries.forEach(([uid, request]) => {
     const item = document.createElement('li');
-    const actions = document.createElement('div');
-    const restoreButton = document.createElement('button');
-
-    item.appendChild(createRequestDetails(request));
-    actions.className = 'request-actions';
-    restoreButton.type = 'button';
-    restoreButton.textContent = 'Restore access';
-    restoreButton.className = 'approve-request';
-    restoreButton.addEventListener('click', () => restoreAccess(uid, request, restoreButton));
-    actions.appendChild(restoreButton);
-    item.appendChild(actions);
-    rejectedList.appendChild(item);
+    const restore = document.createElement('button');
+    restore.className = 'approve-request'; restore.type = 'button'; restore.textContent = 'Restore access';
+    restore.addEventListener('click', () => changeAccess(uid, true, restore));
+    item.append(requestDetails(request), restore); rejectedList.appendChild(item);
   });
 }
-
-async function reviewPending(uid, request, decision, approveButton, rejectButton) {
-  if (decision === 'reject' && !confirm('Reject this access request?')) return;
-  approveButton.disabled = true;
-  rejectButton.disabled = true;
-  message.textContent = decision === 'approve' ? 'Approving account…' : 'Rejecting request…';
-
-  const changes = {};
-  if (decision === 'approve') {
-    changes['approved/' + uid] = true;
-    changes['rejected/' + uid] = null;
-  } else {
-    changes['approved/' + uid] = null;
-    changes['rejected/' + uid] = {
-      name: typeof request.name === 'string' ? request.name : 'Unknown',
-      email: typeof request.email === 'string' ? request.email : '',
-      requestedAt: request.requestedAt || null,
-      rejectedAt: firebase.database.ServerValue.TIMESTAMP
-    };
-  }
-  changes['pending/' + uid] = null;
-
+function renderApproved(users) {
+  approvedList.replaceChildren();
+  const entries = Object.entries(users).filter(([, value]) => value === true);
+  if (!entries.length) { approvedList.appendChild(emptyItem('No approved accounts found.')); return; }
+  entries.forEach(([uid]) => {
+    const item = document.createElement('li');
+    const label = document.createElement('span');
+    const revoke = document.createElement('button');
+    label.textContent = uid === authUid ? uid + ' · you' : uid;
+    revoke.type = 'button'; revoke.className = 'reject-request'; revoke.textContent = 'Revoke';
+    revoke.disabled = uid === authUid;
+    revoke.title = uid === authUid ? 'You cannot revoke your own access here.' : 'Revoke this member access';
+    revoke.addEventListener('click', () => changeAccess(uid, false, revoke));
+    item.append(label, revoke); approvedList.appendChild(item);
+  });
+}
+let authUid = null;
+async function reviewPending(uid, request, approve, approveButton, rejectButton) {
+  if (!approve && !confirm('Reject this access request?')) return;
+  approveButton.disabled = true; rejectButton.disabled = true;
   try {
+    const changes = { ['approved/' + uid]: approve ? true : null, ['rejected/' + uid]: approve ? null : { name: request.name || 'Unknown', email: request.email || '', requestedAt: request.requestedAt || null, rejectedAt: firebase.database.ServerValue.TIMESTAMP }, ['pending/' + uid]: null };
     await db.ref().update(changes);
-    message.textContent = decision === 'approve' ? 'Account approved.' : 'Request rejected.';
-  } catch (error) {
-    console.error('Could not review access request:', error);
-    message.textContent = 'Could not save that decision. Check the database rules and try again.';
-    approveButton.disabled = false;
-    rejectButton.disabled = false;
-  }
+    message.textContent = approve ? 'Account approved.' : 'Request rejected.';
+  } catch (error) { console.error(error); message.textContent = 'Decision failed. Check database rules.'; approveButton.disabled = false; rejectButton.disabled = false; }
 }
-
-async function restoreAccess(uid, request, button) {
-  const name = typeof request.name === 'string' ? request.name : 'this account';
-  if (!confirm('Restore tracker access for ' + name + '?')) return;
+async function changeAccess(uid, grant, button) {
+  if (!grant && !confirm('Revoke this member’s access? Their account will no longer be able to read family locations.')) return;
   button.disabled = true;
-  message.textContent = 'Restoring access…';
-
   try {
-    await db.ref().update({
-      ['approved/' + uid]: true,
-      ['rejected/' + uid]: null,
-      ['pending/' + uid]: null
-    });
-    message.textContent = 'Access restored.';
-  } catch (error) {
-    console.error('Could not restore access:', error);
-    message.textContent = 'Could not restore access. Check the database rules and try again.';
-    button.disabled = false;
-  }
+    await db.ref().update({ ['approved/' + uid]: grant ? true : null, ['rejected/' + uid]: null, ['pending/' + uid]: null });
+    message.textContent = grant ? 'Access restored.' : 'Member access revoked.';
+  } catch (error) { console.error(error); message.textContent = 'Access update failed. Check database rules.'; button.disabled = false; }
 }
-
 export async function initAdmin(user) {
-  try {
-    const token = await user.getIdTokenResult(true);
-    if (token.claims.admin !== true) return;
-
-    toggle.classList.remove('hidden');
-    toggle.addEventListener('click', () => setPanelOpen(panel.classList.contains('hidden')));
-    closeButton.addEventListener('click', () => setPanelOpen(false));
-  } catch (error) {
-    console.error('Could not verify administrator role:', error);
-  }
+  const token = await user.getIdTokenResult(true);
+  if (token.claims.admin !== true) return false;
+  authUid = user.uid;
+  toggle.classList.remove('hidden');
+  toggle.addEventListener('click', () => setPanelOpen(panel.classList.contains('hidden')));
+  closeButton.addEventListener('click', () => setPanelOpen(false));
+  document.getElementById('zone-create-btn').classList.remove('hidden');
+  return true;
+}
+function startListening() {
+  if (refs.length) return;
+  listen('pending', renderPending);
+  listen('rejected', renderRejected);
+  listen('approved', renderApproved);
 }

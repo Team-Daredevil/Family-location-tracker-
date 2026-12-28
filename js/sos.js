@@ -3,89 +3,131 @@ import { getUserName } from './session.js';
 import { getLastPosition } from './location.js';
 
 const button = document.getElementById('sos-btn');
+const label = document.getElementById('sos-label');
 const banner = document.getElementById('sos-alert');
 let currentUid = null;
 let ownAlertActive = false;
 let previousActive = new Set();
+let firstSnapshot = true;
+let holdTimer = null;
+let holdStarted = 0;
+let progressTimer = null;
 
 export function initSos(user) {
   currentUid = user.uid;
-  button.addEventListener('click', toggleOwnAlert);
+  button.addEventListener('pointerdown', startHold);
+  ['pointerup', 'pointerleave', 'pointercancel', 'contextmenu'].forEach((eventName) => {
+    button.addEventListener(eventName, (event) => { if (eventName === 'contextmenu') event.preventDefault(); cancelHold(); });
+  });
+  button.addEventListener('click', () => { if (ownAlertActive) cancelOwnAlert(); });
+  renderOwnButton();
 }
 
-async function toggleOwnAlert() {
-  if (!currentUid) return;
-  const nextState = !ownAlertActive;
-  if (!nextState && !confirm('Cancel your active SOS alert?')) return;
+function startHold(event) {
+  if (ownAlertActive || button.disabled || event.button > 0) return;
+  event.preventDefault();
+  cancelHold();
+  holdStarted = Date.now();
+  button.classList.add('holding');
+  label.textContent = 'KEEP HOLDING · 2s';
+  progressTimer = setInterval(() => {
+    const progress = Math.min(1, (Date.now() - holdStarted) / 2000);
+    button.style.setProperty('--hold-progress', String(progress));
+    if (progress >= 1) { cancelHold(); activateSos(); }
+  }, 40);
+  holdTimer = setTimeout(() => { cancelHold(); activateSos(); }, 2000);
+}
 
+function cancelHold() {
+  if (holdTimer) clearTimeout(holdTimer);
+  if (progressTimer) clearInterval(progressTimer);
+  holdTimer = null;
+  progressTimer = null;
+  button.classList.remove('holding');
+  button.style.setProperty('--hold-progress', '0');
+  if (!ownAlertActive) label.textContent = 'HOLD FOR SOS';
+}
+
+async function activateSos() {
+  if (!currentUid || ownAlertActive) return;
   button.disabled = true;
-  button.textContent = nextState ? 'Sending SOS…' : 'Cancelling…';
+  label.textContent = 'SENDING SOS…';
   try {
-    const changes = {
-      name: getUserName(),
-      sos: nextState,
-      sosAt: nextState ? firebase.database.ServerValue.TIMESTAMP : null
-    };
+    const changes = { name: getUserName(), sos: true, sosAt: firebase.database.ServerValue.TIMESTAMP };
     const position = getLastPosition();
-    if (position) {
-      changes.lat = position.lat;
-      changes.lng = position.lng;
-    }
+    if (position) { changes.lat = position.lat; changes.lng = position.lng; }
     await db.ref('locations/' + currentUid).update(changes);
-    ownAlertActive = nextState;
+    ownAlertActive = true;
     renderOwnButton();
   } catch (error) {
-    console.error('SOS update failed:', error);
-    alert('The SOS status could not be sent. Check your internet connection.');
+    console.error('SOS activation failed:', error);
+    label.textContent = 'SOS FAILED · RETRY';
+  } finally { button.disabled = false; }
+}
+
+async function cancelOwnAlert() {
+  if (!currentUid || !confirm('Cancel your active SOS alert?')) return;
+  button.disabled = true;
+  label.textContent = 'CANCELLING…';
+  try {
+    await db.ref('locations/' + currentUid).update({ sos: false, sosAt: null });
+    ownAlertActive = false;
     renderOwnButton();
-  } finally {
-    button.disabled = false;
-  }
+  } catch (error) {
+    console.error('SOS cancellation failed:', error);
+    alert('Could not cancel SOS. Check your connection and retry.');
+  } finally { button.disabled = false; }
 }
 
 function renderOwnButton() {
   button.classList.toggle('active', ownAlertActive);
   button.setAttribute('aria-pressed', String(ownAlertActive));
-  button.textContent = ownAlertActive ? 'Cancel SOS' : 'SOS';
+  label.textContent = ownAlertActive ? 'I’M SAFE · CANCEL SOS' : 'HOLD FOR SOS';
+}
+
+function playIncomingAlarm() {
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    const context = new AudioContextClass();
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = 'sine';
+    oscillator.frequency.value = 880;
+    gain.gain.value = 0.0001;
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start();
+    gain.gain.exponentialRampToValueAtTime(0.16, context.currentTime + 0.08);
+    gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 1.2);
+    oscillator.stop(context.currentTime + 1.25);
+    oscillator.onended = () => context.close();
+  } catch (error) { console.warn('Incoming SOS sound unavailable:', error); }
 }
 
 export function updateSos(allLocations, myId) {
   const locations = allLocations && typeof allLocations === 'object' ? allLocations : {};
-  const active = Object.entries(locations).filter(([uid, person]) =>
-    uid !== myId && person && person.sos === true
-  );
-
+  const active = Object.entries(locations).filter(([uid, person]) => uid !== myId && person && person.sos === true);
   ownAlertActive = !!(locations[myId] && locations[myId].sos === true);
   renderOwnButton();
-
-  if (!active.length) {
-    banner.classList.add('hidden');
-    banner.textContent = '';
-  } else {
-    const names = active.map(([, person]) =>
-      typeof person.name === 'string' && person.name.trim() ? person.name : 'A family member'
-    );
-    banner.textContent = 'SOS ACTIVE: ' + names.join(', ') +
-      ' needs help. Open Family and select their name to view their last shared location.';
+  if (!active.length) { banner.classList.add('hidden'); banner.textContent = ''; }
+  else {
+    const names = active.map(([, person]) => typeof person.name === 'string' ? person.name : 'A family member');
+    banner.textContent = 'SOS ACTIVE · ' + names.join(', ') + ' needs help. Select their map marker or Family list.';
     banner.classList.remove('hidden');
   }
-
   const nowActive = new Set(active.map(([uid]) => uid));
-  if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && document.hidden) {
+  if (!firstSnapshot) {
     nowActive.forEach((uid) => {
-      if (!previousActive.has(uid)) {
-        const person = locations[uid];
-        const name = person && typeof person.name === 'string' ? person.name : 'A family member';
-        try {
-          new Notification('Family Tracker SOS', {
-            body: name + ' has requested help.',
-            tag: 'family-sos-' + uid
-          });
-        } catch (error) {
-          console.error('Could not display SOS notification:', error);
-        }
+      if (previousActive.has(uid)) return;
+      playIncomingAlarm();
+      const person = locations[uid];
+      const name = person && typeof person.name === 'string' ? person.name : 'A family member';
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && document.hidden) {
+        try { new Notification('Family Tracker SOS', { body: name + ' has requested help.', tag: 'family-sos-' + uid }); } catch (error) { console.warn(error); }
       }
     });
   }
   previousActive = nowActive;
+  firstSnapshot = false;
 }
