@@ -109,6 +109,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Only cache known static assets. Never cache arbitrary same-origin API or
+  // application data responses as part of the offline shell.
+  if (!/\\.(?:css|js|svg|webmanifest|html)$/i.test(requestUrl.pathname)) return;
+
   event.respondWith((async () => {
     const cached = await caches.match(request);
     if (cached) return cached;
