@@ -48,6 +48,25 @@ Background push requires all of the following:
 
 Never put a VAPID private key, service-account JSON, Admin SDK credential or other server secret in this repository.
 
+### First administrator setup (one-time)
+
+1. Create the first account in Firebase Authentication and sign in once.
+2. Copy that account's Firebase Authentication UID from Firebase Console.
+3. On a trusted administrator workstation, authenticate Google Application Default Credentials with an account that can manage Firebase Authentication custom claims and write to Realtime Database. For example, use `gcloud auth application-default login`, or set `GOOGLE_APPLICATION_CREDENTIALS` to a service-account file stored outside this repository.
+4. Install the Functions dependencies and run the bootstrap command:
+
+   ```bash
+   cd functions
+   npm install
+   npm run bootstrap:admin -- <FIREBASE_AUTH_UID>
+   ```
+
+5. Verify the target account shown by the script, then type `GRANT ADMIN` to confirm.
+6. Sign out of Family Tracker and sign in again so Firebase issues an ID token containing the new admin claim.
+
+The script checks the configured project, verifies that the UID belongs to an existing Firebase user, marks the account approved, preserves existing custom claims and adds `admin: true`. It does not store credentials in the repository. Review the target UID carefully: this command grants administrator access to family location and account-management data.
+
+
 ## Important browser limitations
 
 - A web page cannot guarantee continuous GPS updates after the browser is closed or suspended by the operating system.
