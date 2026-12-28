@@ -12,6 +12,7 @@ let firstSnapshot = true;
 let holdTimer = null;
 let holdStarted = 0;
 let progressTimer = null;
+let ignoreNextClick = false;
 
 export function initSos(user) {
   currentUid = user.uid;
@@ -19,7 +20,10 @@ export function initSos(user) {
   ['pointerup', 'pointerleave', 'pointercancel', 'contextmenu'].forEach((eventName) => {
     button.addEventListener(eventName, (event) => { if (eventName === 'contextmenu') event.preventDefault(); cancelHold(); });
   });
-  button.addEventListener('click', () => { if (ownAlertActive) cancelOwnAlert(); });
+  button.addEventListener('click', () => {
+    if (ignoreNextClick) { ignoreNextClick = false; return; }
+    if (ownAlertActive) cancelOwnAlert();
+  });
   renderOwnButton();
 }
 
@@ -33,9 +37,17 @@ function startHold(event) {
   progressTimer = setInterval(() => {
     const progress = Math.min(1, (Date.now() - holdStarted) / 2000);
     button.style.setProperty('--hold-progress', String(progress));
-    if (progress >= 1) { cancelHold(); activateSos(); }
+    if (progress >= 1) {
+      cancelHold();
+      ignoreNextClick = true;
+      activateSos();
+    }
   }, 40);
-  holdTimer = setTimeout(() => { cancelHold(); activateSos(); }, 2000);
+  holdTimer = setTimeout(() => {
+    cancelHold();
+    ignoreNextClick = true;
+    activateSos();
+  }, 2000);
 }
 
 function cancelHold() {
@@ -62,6 +74,7 @@ async function activateSos() {
   } catch (error) {
     console.error('SOS activation failed:', error);
     label.textContent = 'SOS FAILED · RETRY';
+    ignoreNextClick = false;
   } finally { button.disabled = false; }
 }
 

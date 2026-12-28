@@ -1,7 +1,7 @@
 import { requireApproval } from './auth.js';
 import { setSession } from './session.js';
-import { initMap, updateOtherMarkers, setSafeZones, focusOn } from './map.js';
-import { startLocationSharing, listenToFamily, onPosition } from './location.js';
+import { initMap, updateOtherMarkers, focusOn } from './map.js';
+import { startLocationSharing, listenToFamily, onPosition, getLastPosition } from './location.js';
 import { initSidebar, updateSidebar, updateOwnTelemetry } from './sidebar.js';
 import { initAdmin } from './admin.js';
 import { initSos, updateSos } from './sos.js';
@@ -41,8 +41,8 @@ async function start() {
     });
     safety.start();
     document.getElementById('locate-btn').addEventListener('click', () => {
-      const own = document.querySelector('#sidebar-list li[data-own="true"]');
-      if (own) own.click();
+      const position = getLastPosition();
+      if (position) focusOn(position.lat, position.lng);
     });
   } catch (error) {
     console.error('Tracker startup failed:', error);
