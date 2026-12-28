@@ -44,7 +44,11 @@ export async function enablePushNotifications() {
     throw new Error('Notification permission was not granted. Check this site’s browser permissions.');
   }
 
-  const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+  // Reuse the app's service worker registration. Two root-scope workers would
+  // replace one another and silently break either offline support or push.
+  const workerUrl = new URL('../firebase-messaging-sw.js', import.meta.url);
+  const scope = new URL('../', import.meta.url).pathname;
+  const registration = await navigator.serviceWorker.register(workerUrl, { scope });
   await navigator.serviceWorker.ready;
 
   const messaging = firebase.messaging();
