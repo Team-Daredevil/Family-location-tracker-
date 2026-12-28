@@ -1,6 +1,7 @@
 import { db } from './firebase.js';
 import { getUserName } from './session.js';
 import { getLastPosition } from './location.js';
+import { getSosHoldState } from './utils/safety.js';
 
 const button = document.getElementById('sos-btn');
 const label = document.getElementById('sos-label');
@@ -35,9 +36,10 @@ function startHold(event) {
   button.classList.add('holding');
   label.textContent = 'KEEP HOLDING · 2s';
   progressTimer = setInterval(() => {
-    const progress = Math.min(1, (Date.now() - holdStarted) / 2000);
+    const elapsed = Date.now() - holdStarted;
+    const progress = Math.min(1, elapsed / 2000);
     button.style.setProperty('--hold-progress', String(progress));
-    if (progress >= 1) {
+    if (getSosHoldState(elapsed) === 'triggered') {
       cancelHold();
       ignoreNextClick = true;
       activateSos();
@@ -62,6 +64,7 @@ function cancelHold() {
 
 async function activateSos() {
   if (!currentUid || ownAlertActive) return;
+  if (!navigator.onLine) { label.textContent = 'OFFLINE · SOS NOT SENT'; return; }
   button.disabled = true;
   label.textContent = 'SENDING SOS…';
   try {
@@ -80,6 +83,7 @@ async function activateSos() {
 
 async function cancelOwnAlert() {
   if (!currentUid || !confirm('Cancel your active SOS alert?')) return;
+  if (!navigator.onLine) { alert('You are offline. Your SOS remains active until cancellation syncs.'); return; }
   button.disabled = true;
   label.textContent = 'CANCELLING…';
   try {

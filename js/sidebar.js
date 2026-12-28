@@ -2,6 +2,7 @@ import { auth, db } from './firebase.js';
 import { getUserName, setUserName } from './session.js';
 import { focusOn, recenterOnFamily } from './map.js';
 import { enablePushNotifications } from './push.js';
+import { formatTelemetry } from './utils/safety.js';
 
 const sidebar = document.getElementById('sidebar');
 const sidebarList = document.getElementById('sidebar-list');
@@ -15,6 +16,9 @@ let battery = null;
 let latestTelemetry = { accuracy: null, speed: null };
 let ownCoordinates = null;
 let lastGeocodeAt = 0;
+let telemetryRef = null;
+let telemetryListener = null;
+let batteryListeners = null;
 
 function timeAgo(timestamp) {
   if (!timestamp) return 'never';
@@ -30,17 +34,19 @@ function setSidebarOpen(open) {
   if (open) recenterOnFamily();
 }
 function updateTelemetry() {
-  const batteryValue = battery ? Math.round(battery.level * 100) + '%' + (battery.charging ? ' · charging' : '') : 'Not supported';
-  const speed = Number.isFinite(latestTelemetry.speed) ? latestTelemetry.speed : null;
-  const movement = speed === null ? 'Waiting for GPS' : speed >= 8.3 ? 'Driving' : speed >= 0.7 ? 'Walking' : 'Stationary';
-  const accuracy = Number.isFinite(latestTelemetry.accuracy) ? '±' + Math.round(latestTelemetry.accuracy) + ' m' : '—';
-  telemetry.querySelector('[data-battery]').textContent = batteryValue;
-  telemetry.querySelector('[data-movement]').textContent = movement;
-  telemetry.querySelector('[data-accuracy]').textContent = accuracy;
+  const formatted = formatTelemetry({
+    batteryLevel: battery ? battery.level * 100 : null,
+    charging: battery ? battery.charging : false,
+    speed: latestTelemetry.speed,
+    accuracy: latestTelemetry.accuracy
+  });
+  telemetry.querySelector('[data-battery]').textContent = formatted.battery;
+  telemetry.querySelector('[data-movement]').textContent = formatted.movement;
+  telemetry.querySelector('[data-accuracy]').textContent = formatted.accuracy;
 }
 async function saveBattery() {
   const user = auth.currentUser;
-  if (!user || !battery) return;
+  if (!user || !battery || !navigator.onLine) return;
   try {
     await db.ref('telemetry/' + user.uid).update({
       batteryLevel: Math.round(battery.level * 100),
@@ -53,8 +59,14 @@ async function initBattery() {
   if (!navigator.getBattery) { updateTelemetry(); return; }
   try {
     battery = await navigator.getBattery();
-    battery.addEventListener('levelchange', () => { updateTelemetry(); saveBattery(); });
-    battery.addEventListener('chargingchange', () => { updateTelemetry(); saveBattery(); });
+    if (batteryListeners) {
+      battery.removeEventListener('levelchange', batteryListeners.update);
+      battery.removeEventListener('chargingchange', batteryListeners.update);
+    }
+    const update = () => { updateTelemetry(); saveBattery(); };
+    batteryListeners = { update };
+    battery.addEventListener('levelchange', update);
+    battery.addEventListener('chargingchange', update);
     await saveBattery();
   } catch (error) { console.warn('Battery status unavailable:', error); }
   updateTelemetry();
@@ -118,10 +130,13 @@ export function initSidebar() {
   document.getElementById('wake-lock-btn').addEventListener('click', toggleWakeLock);
   updateNotificationButton();
   initBattery();
-  db.ref('telemetry').on('value', (snapshot) => {
+  if (telemetryRef && telemetryListener) telemetryRef.off('value', telemetryListener);
+  telemetryRef = db.ref('telemetry');
+  telemetryListener = (snapshot) => {
     window.__familyTelemetry = snapshot.val() || {};
     updateSidebar(window.__familyLocations || {}, auth.currentUser?.uid, window.__familyTelemetry);
-  }, (error) => console.warn('Family telemetry unavailable:', error));
+  };
+  telemetryRef.on('value', telemetryListener, (error) => console.warn('Family telemetry unavailable:', error));
   notificationBtn.addEventListener('click', async () => {
     notificationBtn.disabled = true;
     notificationBtn.textContent = 'Enabling notifications…';
