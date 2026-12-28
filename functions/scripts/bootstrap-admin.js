@@ -1,6 +1,3 @@
-const { applicationDefault, initializeApp } = require('firebase-admin/app');
-const { getAuth } = require('firebase-admin/auth');
-const { getDatabase } = require('firebase-admin/database');
 const { createInterface } = require('node:readline/promises');
 const { stdin, stdout } = require('node:process');
 
@@ -36,6 +33,10 @@ async function main() {
   if (configuredProject && configuredProject !== PROJECT_ID) {
     throw new Error('Refusing to run: active Google Cloud project is ' + configuredProject + ', expected ' + PROJECT_ID + '.');
   }
+
+  const { applicationDefault, initializeApp } = require('firebase-admin/app');
+  const { getAuth } = require('firebase-admin/auth');
+  const { getDatabase } = require('firebase-admin/database');
 
   initializeApp({
     credential: applicationDefault(),
