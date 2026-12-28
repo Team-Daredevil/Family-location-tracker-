@@ -5,7 +5,7 @@ importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-com
 const CACHE_NAME = 'family-tracker-shell-v3';
 const APP_FILES = [
   './','./index.html','./manifest.webmanifest','./css/base.css','./css/map.css','./css/sidebar.css','./css/auth.css','./css/admin.css','./css/pwa.css',
-  './js/main.js','./js/pwa.js','./js/auth.js','./js/admin.js','./js/config.js','./js/firebase.js','./js/location.js','./js/map.js','./js/push.js','./js/session.js','./js/sidebar.js','./js/sos.js','./js/safety.js','./js/utils/geo.js','./js/utils/time.js','./icons/icon-192.svg','./icons/icon-512.svg'
+  './js/main.js','./js/pwa.js','./js/auth.js','./js/admin.js','./js/config.js','./js/firebase.js','./js/location.js','./js/map.js','./js/push.js','./js/session.js','./js/sidebar.js','./js/sos.js','./js/safety.js','./js/utils/geo.js','./js/utils/time.js','./js/utils/safety.js','./icons/icon-192.svg','./icons/icon-512.svg'
 ];
 firebase.initializeApp({
   apiKey: "AIzaSyB_gJ5fqObdoajcnyqjvFlf5TRdl4U2oDQ",
