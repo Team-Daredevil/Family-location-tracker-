@@ -118,6 +118,10 @@ export function initSidebar() {
   document.getElementById('wake-lock-btn').addEventListener('click', toggleWakeLock);
   updateNotificationButton();
   initBattery();
+  db.ref('telemetry').on('value', (snapshot) => {
+    window.__familyTelemetry = snapshot.val() || {};
+    updateSidebar(window.__familyLocations || {}, auth.currentUser?.uid, window.__familyTelemetry);
+  }, (error) => console.warn('Family telemetry unavailable:', error));
   notificationBtn.addEventListener('click', async () => {
     notificationBtn.disabled = true;
     notificationBtn.textContent = 'Enabling notifications…';
@@ -141,16 +145,18 @@ async function editMyName() {
     await user.updateProfile({ displayName: name });
     await db.ref('locations/' + user.uid).update({ name });
     setUserName(name);
-    updateSidebar(window.__familyLocations || {}, user.uid);
+    updateSidebar(window.__familyLocations || {}, user.uid, window.__familyTelemetry || {});
   } catch (error) { console.error(error); alert('Could not save your name.'); }
 }
-export function updateSidebar(allLocations, myId) {
+export function updateSidebar(allLocations, myId, allTelemetry = window.__familyTelemetry || {}) {
   window.__familyLocations = allLocations || {};
+  window.__familyTelemetry = allTelemetry || {};
   const locations = allLocations && typeof allLocations === 'object' ? allLocations : {};
   sidebarList.replaceChildren();
   document.getElementById('member-count').textContent = String(Object.keys(locations).length);
   Object.entries(locations).forEach(([id, person]) => {
     if (!person || typeof person !== 'object') return;
+    const device = allTelemetry && allTelemetry[id] ? allTelemetry[id] : {};
     const item = document.createElement('li');
     const name = document.createElement('span');
     const lastSeen = document.createElement('span');
@@ -164,6 +170,18 @@ export function updateSidebar(allLocations, myId) {
     item.append(name, lastSeen, status);
     if (id === myId) item.dataset.own = 'true';
     if (person.sos) item.classList.add('sos');
+    if (Number.isFinite(device.batteryLevel)) {
+      const batteryLabel = document.createElement('span');
+      batteryLabel.className = 'location-age';
+      batteryLabel.textContent = 'Battery ' + Math.round(device.batteryLevel) + '%' + (device.charging ? ' · charging' : '');
+      item.appendChild(batteryLabel);
+    }
+    if (typeof device.movement === 'string') {
+      const movementLabel = document.createElement('span');
+      movementLabel.className = 'location-age';
+      movementLabel.textContent = device.movement + (Number.isFinite(device.speed) ? ' · ' + (device.speed * 3.6).toFixed(1) + ' km/h' : '');
+      item.appendChild(movementLabel);
+    }
     if (Number.isFinite(person.accuracy)) {
       const accuracy = document.createElement('span');
       accuracy.className = 'location-age';

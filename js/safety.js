@@ -12,6 +12,8 @@ let uid = null;
 let isAdmin = false;
 let zones = {};
 let previousInside = new Map();
+let previousCheckins = new Map();
+let checkinsInitialized = false;
 
 function showToast(message) {
   toast.textContent = message;
@@ -69,13 +71,16 @@ export function initSafety(user, admin) {
       db.ref('checkins').on('value', (snapshot) => {
         const all = snapshot.val() || {};
         Object.entries(all).forEach(([memberId, record]) => {
-          if (memberId === uid || !record || !record.checkedInAt) return;
-          const seen = Number(sessionStorage.getItem('checkin:' + memberId) || 0);
-          if (record.checkedInAt > seen) {
-            sessionStorage.setItem('checkin:' + memberId, String(record.checkedInAt));
-            showToast((record.name || 'A family member') + ' checked in safely.');
+          if (!record || !record.checkedInAt) return;
+          const previous = previousCheckins.get(memberId);
+          if (!checkinsInitialized) {
+            previousCheckins.set(memberId, record.checkedInAt);
+            return;
           }
+          if (memberId !== uid && previous !== undefined && record.checkedInAt > previous) showToast((record.name || 'A family member') + ' checked in safely.');
+          previousCheckins.set(memberId, record.checkedInAt);
         });
+        checkinsInitialized = true;
       }, (error) => console.error('Check-in listener failed:', error));
     },
     checkPosition(lat, lng) {
