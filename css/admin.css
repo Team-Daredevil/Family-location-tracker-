@@ -1,0 +1,126 @@
+#admin-toggle {
+  position: absolute;
+  top: 10px;
+  right: 100px;
+  z-index: 1001;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #172b3a;
+  color: white;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+  cursor: pointer;
+}
+
+#admin-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1100;
+  width: min(380px, 92vw);
+  height: 100%;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 16px;
+  background: white;
+  box-shadow: -2px 0 8px rgba(0,0,0,0.25);
+}
+
+.admin-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-panel-heading h2 {
+  margin: 0;
+  font-size: 19px;
+}
+
+#admin-panel h3 {
+  margin: 20px 0 8px;
+  font-size: 14px;
+}
+
+#admin-close {
+  border: 0;
+  background: transparent;
+  font-size: 28px;
+  cursor: pointer;
+}
+
+#admin-message {
+  color: #555;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+#pending-list,
+#rejected-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+#pending-list li,
+#rejected-list li {
+  padding: 12px 0;
+  border-top: 1px solid #e5e7eb;
+}
+
+.empty-request-list {
+  color: #777;
+  font-size: 13px;
+}
+
+.request-details {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.request-details strong {
+  font-size: 15px;
+}
+
+.request-details span,
+.request-details small {
+  color: #555;
+  font-size: 12px;
+}
+
+.request-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.request-actions button {
+  flex: 1;
+  padding: 9px;
+  border: 0;
+  border-radius: 6px;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.request-actions button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.approve-request {
+  background: #18794e;
+}
+
+.reject-request {
+  background: #b42318;
+}
+
+@media (max-width: 600px) {
+  #admin-toggle {
+    right: 92px;
+  }
+}

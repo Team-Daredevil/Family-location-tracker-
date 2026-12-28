@@ -27,42 +27,43 @@ export function updateMyPosition(lat, lng, accuracy) {
 }
 
 export function focusOn(lat, lng) {
-  map.setView([lat, lng], 16);
+  if (map) map.setView([lat, lng], 16);
 }
 
-// Use a DOM node and textContent; never inject a database name as HTML.
 function buildIconElement(person, isSos, stale) {
   const label = document.createElement('div');
   label.style.cssText = 'color:white;padding:3px 10px;border-radius:10px;font-size:12px;white-space:nowrap;font-weight:bold;';
   const name = typeof person.name === 'string' ? person.name : 'Unknown';
 
   if (isSos) {
-    label.style.background = '#c0392b';
-    label.textContent = '🆘 ' + name;
+    label.className = 'sos-marker-label';
+    label.textContent = 'SOS · ' + name;
+    label.style.background = '#a61b1b';
   } else if (stale) {
-    label.style.background = '#95a5a6';
-    label.style.opacity = '0.7';
-    label.textContent = '⚠️ ' + name;
+    label.textContent = 'Location stale · ' + name;
+    label.style.background = '#7f8c8d';
+    label.style.opacity = '0.8';
   } else {
-    label.style.background = '#e74c3c';
     label.textContent = name;
+    label.style.background = '#236b9b';
   }
   return label;
 }
 
 export function updateOtherMarkers(allLocations, myId) {
   const locations = allLocations && typeof allLocations === 'object' ? allLocations : {};
+  const validIds = new Set();
 
-  Object.keys(locations).forEach((id) => {
-    if (id === myId) return;
-    const person = locations[id];
-    if (!person || typeof person.lat !== 'number' || typeof person.lng !== 'number') return;
-    if (!Number.isFinite(person.lat) || !Number.isFinite(person.lng) ||
-        person.lat < -90 || person.lat > 90 || person.lng < -180 || person.lng > 180) return;
+  Object.entries(locations).forEach(([id, person]) => {
+    if (id === myId || !person || typeof person !== 'object') return;
+    const validCoordinates = Number.isFinite(person.lat) && Number.isFinite(person.lng) &&
+      person.lat >= -90 && person.lat <= 90 && person.lng >= -180 && person.lng <= 180;
+    if (!validCoordinates) return;
+    validIds.add(id);
 
     const icon = L.divIcon({
       className: 'other-user-icon',
-      html: buildIconElement(person, !!person.sos, isStale(person.timestamp)),
+      html: buildIconElement(person, person.sos === true, isStale(person.locationTimestamp)),
       iconSize: null
     });
 
@@ -75,7 +76,7 @@ export function updateOtherMarkers(allLocations, myId) {
   });
 
   Object.keys(otherMarkers).forEach((id) => {
-    if (!locations[id]) {
+    if (!validIds.has(id)) {
       map.removeLayer(otherMarkers[id]);
       delete otherMarkers[id];
     }
