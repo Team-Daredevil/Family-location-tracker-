@@ -103,6 +103,7 @@ Important distinctions:
 - Verify the Cloud Function checks approval before sending.
 - Verify service-account credentials and private VAPID material are never committed.
 - Review the complete rules diff before any deployment.
+- Bootstrap the first administrator only with the confirmed `functions/scripts/bootstrap-admin.js` command from a trusted workstation; verify the UID and refresh the user's ID token after the claim is set.
 - Use a test Firebase project for destructive or permission-sensitive tests where possible.
 
 ## 6. Privacy and retention decisions
