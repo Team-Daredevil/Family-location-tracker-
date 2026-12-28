@@ -7,7 +7,7 @@ function updateConnectionStatus() {
   if (!connectionStatus) return;
 
   if (navigator.onLine) {
-    connectionStatus.textContent = 'Online · live tracking available';
+    connectionStatus.textContent = 'Online · connection available';
     connectionStatus.dataset.state = 'online';
   } else {
     connectionStatus.textContent = 'Offline · live locations are paused';
