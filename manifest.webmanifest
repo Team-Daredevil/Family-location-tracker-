@@ -1,0 +1,27 @@
+{
+  "id": "./",
+  "name": "Family Location Tracker",
+  "short_name": "Family Tracker",
+  "description": "Private family location sharing and SOS safety alerts.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#172b3a",
+  "theme_color": "#172b3a",
+  "categories": ["utilities", "lifestyle"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
