@@ -77,7 +77,7 @@ export function initSafety(user, admin) {
             previousCheckins.set(memberId, record.checkedInAt);
             return;
           }
-          if (memberId !== uid && previous !== undefined && record.checkedInAt > previous) showToast((record.name || 'A family member') + ' checked in safely.');
+          if (memberId !== uid && (previous === undefined || record.checkedInAt > previous)) showToast((record.name || 'A family member') + ' checked in safely.');
           previousCheckins.set(memberId, record.checkedInAt);
         });
         checkinsInitialized = true;
